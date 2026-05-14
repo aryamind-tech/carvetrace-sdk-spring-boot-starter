@@ -56,7 +56,7 @@ class OndeMetricsActuatorEndpointTest {
         // Make the registrar aware of this consumer id by registering a bean with one.
         registrar.register(
                 new Object() {
-                    @io.carvetrace.sdk.annotations.OndeConsumer(from = "payments")
+                    @io.carvetrace.sdk.annotations.CarveConsumer(from = "payments")
                     public void onEvent(io.carvetrace.protocol.event.CarveEvent e) {}
                 });
 

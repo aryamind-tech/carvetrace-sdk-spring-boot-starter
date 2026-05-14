@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carvetrace.protocol.event.CarveEvent;
 import io.carvetrace.protocol.lifecycle.LifecycleSchemaHashes;
-import io.carvetrace.sdk.annotations.OndeConsumer;
+import io.carvetrace.sdk.annotations.CarveConsumer;
 import io.carvetrace.sdk.annotations.Ordering;
 import io.carvetrace.sdk.pro.consumer.ConsumerDispatcher;
 import io.carvetrace.sdk.pro.runtime.EventSink;

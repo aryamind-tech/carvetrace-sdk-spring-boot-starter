@@ -8,8 +8,8 @@
 package io.carvetrace.sdk.pro.spring.sample;
 
 import io.carvetrace.protocol.event.CarveEvent;
-import io.carvetrace.sdk.annotations.OndeConsumer;
-import io.carvetrace.sdk.annotations.OndeProducer;
+import io.carvetrace.sdk.annotations.CarveConsumer;
+import io.carvetrace.sdk.annotations.CarveProducer;
 import io.carvetrace.sdk.annotations.Ordering;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.stereotype.Component;
@@ -17,8 +17,8 @@ import org.springframework.stereotype.Component;
 /**
  * Sample Spring Boot app for the integration test (D47.4 Phase 7, prompt 09.11.0a).
  *
- * <p>Demonstrates wiring of a {@link OndeProducer}-annotated method and an
- * {@link OndeConsumer}-annotated method through the auto-configuration. The producer
+ * <p>Demonstrates wiring of a {@link CarveProducer}-annotated method and an
+ * {@link CarveConsumer}-annotated method through the auto-configuration. The producer
  * annotation in {@code onde-sdk-java-core} is currently a marker (no {@code log}/{@code
  * delivery} elements at v0.1.0 per its javadoc); the {@code log} target the prompt template
  * sketches is implicit in the bean's role rather than annotation-supplied.

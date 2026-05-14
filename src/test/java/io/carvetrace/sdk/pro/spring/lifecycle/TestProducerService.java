@@ -8,14 +8,14 @@
 package io.carvetrace.sdk.pro.spring.lifecycle;
 
 import io.carvetrace.protocol.event.CarveEvent;
-import io.carvetrace.sdk.annotations.OndeConsumer;
-import io.carvetrace.sdk.annotations.OndeProducer;
+import io.carvetrace.sdk.annotations.CarveConsumer;
+import io.carvetrace.sdk.annotations.CarveProducer;
 import io.carvetrace.sdk.annotations.Ordering;
 import org.springframework.stereotype.Component;
 
 /**
- * Component-scanned Spring bean exposing both a {@link OndeProducer @CarveProducer}- and a
- * {@link OndeConsumer @CarveConsumer}-annotated method so the bean post-processor handles
+ * Component-scanned Spring bean exposing both a {@link CarveProducer @CarveProducer}- and a
+ * {@link CarveConsumer @CarveConsumer}-annotated method so the bean post-processor handles
  * both registration paths in one fixture (F-14 closure, prompt 09.07.1).
  *
  * <p>The producer surface in {@code onde-sdk-java-core} is a marker at v0.1.0 (no

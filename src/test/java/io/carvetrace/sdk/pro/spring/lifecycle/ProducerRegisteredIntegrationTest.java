@@ -186,21 +186,21 @@ class ProducerRegisteredIntegrationTest {
      * sibling test method or the startup-time {@link TestProducerService} registration.
      */
     static final class FreshProducerBean1 {
-        @io.carvetrace.sdk.annotations.OndeProducer
+        @io.carvetrace.sdk.annotations.CarveProducer
         public String emit(String payload) {
             return "ack:" + payload;
         }
     }
 
     static final class FreshProducerBean2 {
-        @io.carvetrace.sdk.annotations.OndeProducer
+        @io.carvetrace.sdk.annotations.CarveProducer
         public String emit(String payload) {
             return "ack:" + payload;
         }
     }
 
     static final class FreshProducerBean3 {
-        @io.carvetrace.sdk.annotations.OndeProducer
+        @io.carvetrace.sdk.annotations.CarveProducer
         public String emit(String payload) {
             return "ack:" + payload;
         }
