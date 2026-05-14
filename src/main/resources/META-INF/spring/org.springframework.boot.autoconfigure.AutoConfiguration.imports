@@ -1,1 +1,2 @@
 io.carvetrace.sdk.pro.spring.CarveAutoConfiguration
+io.carvetrace.sdk.pro.spring.CarveSessionSupport
