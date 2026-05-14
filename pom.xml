@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+      Spring Boot 3.x auto-configuration starter for the Onde annotation
+      runtime (D47.4 revised, prompt 09.11.0a). Proprietary commercial.
+      NOT for Maven Central — distributed via the private Aryamind
+      channel per spec §10.3.
+    -->
+
+    <groupId>io.carvetrace</groupId>
+    <artifactId>carvetrace-sdk-spring-boot-starter</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <packaging>jar</packaging>
+
+    <name>Onde SDK Spring Boot Starter</name>
+    <description>
+        Spring Boot 3.x auto-configuration for the Onde annotation
+        runtime shipped in onde-sdk-java-pro. Wires OndeRuntime,
+        scans the application context for @CarveProducer / @CarveConsumer
+        / @OndeAggregationProducer beans, and (when actuator is on the
+        classpath) registers an /actuator/onde endpoint exposing
+        OndeMetrics. Proprietary commercial — see LICENSE.md.
+    </description>
+    <url>https://onde.io</url>
+    <inceptionYear>2026</inceptionYear>
+
+    <licenses>
+        <license>
+            <name>Aryamind Proprietary Commercial License</name>
+            <url>https://onde.io/licenses/commercial</url>
+            <distribution>manual</distribution>
+            <comments>Not for redistribution. See LICENSE.md for full terms.</comments>
+        </license>
+    </licenses>
+
+    <organization>
+        <name>Aryamind SARL</name>
+        <url>https://onde.io</url>
+    </organization>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <java.version>21</java.version>
+        <maven.compiler.release>21</maven.compiler.release>
+
+        <onde.version>0.1.0-SNAPSHOT</onde.version>
+        <onde-sdk-core.version>0.1.0-SNAPSHOT</onde-sdk-core.version>
+        <spring-boot.version>3.2.5</spring-boot.version>
+        <junit.version>5.11.3</junit.version>
+        <assertj.version>3.26.3</assertj.version>
+
+        <maven-compiler-plugin.version>3.13.0</maven-compiler-plugin.version>
+        <maven-surefire-plugin.version>3.5.2</maven-surefire-plugin.version>
+    </properties>
+
+    <!--
+      GitHub Packages mirrors for sibling Aryamind artifacts. Auth is
+      supplied by a `github-packages` server-id in the consuming
+      developer's settings.xml or CI workflow. LAUNCH.01 Phase 2.
+
+      onde-sdk-java-core ships from the onde-sdk-java repo; onde-sdk-java-
+      pro ships from its own repo and is needed transitively for the
+      starter's runtime tests.
+    -->
+    <repositories>
+        <repository>
+            <id>github-onde-protocol</id>
+            <url>https://maven.pkg.github.com/aryamind-tech/onde-protocol</url>
+            <snapshots><enabled>true</enabled></snapshots>
+            <releases><enabled>true</enabled></releases>
+        </repository>
+        <repository>
+            <id>github-onde-sdk-java</id>
+            <url>https://maven.pkg.github.com/aryamind-tech/onde-sdk-java</url>
+            <snapshots><enabled>true</enabled></snapshots>
+            <releases><enabled>true</enabled></releases>
+        </repository>
+        <repository>
+            <id>github-onde-sdk-java-pro</id>
+            <url>https://maven.pkg.github.com/aryamind-tech/onde-sdk-java-pro</url>
+            <snapshots><enabled>true</enabled></snapshots>
+            <releases><enabled>true</enabled></releases>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!-- Onde annotations (Apache 2.0) -->
+        <dependency>
+            <groupId>ma.aryamind.carvetrace</groupId>
+            <artifactId>carvetrace-sdk-java-core</artifactId>
+            <version>${onde-sdk-core.version}</version>
+        </dependency>
+
+        <!-- Onde proprietary runtime — supplies OndeRuntime, OndeAnnotationRegistrar -->
+        <dependency>
+            <groupId>io.carvetrace</groupId>
+            <artifactId>carvetrace-sdk-java-pro</artifactId>
+            <version>${onde.version}</version>
+            <exclusions>
+                <!--
+                  resilience4j-core (transitive via onde-sdk-java-pro 09.07.3 forward kit)
+                  pulls in slf4j-api 1.7.30 which conflicts with Spring Boot 3.x's expected
+                  slf4j-api 2.x and breaks the @SpringBootTest-driven Logback initialisation
+                  with NOPLoggerFactory cast errors. Excluding the old slf4j-api here lets
+                  the Spring Boot starter's own slf4j-api 2.x take precedence on the test
+                  classpath. The resilience4j kit is a forward-only no-op in v0.1.0 (no
+                  production code path uses it) per D54.7-D54.9, so the exclusion does not
+                  drop any required logging surface from the runtime SDK either.
+                -->
+                <exclusion>
+                    <groupId>org.slf4j</groupId>
+                    <artifactId>slf4j-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- Spring Boot auto-configuration core -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-autoconfigure</artifactId>
+            <version>${spring-boot.version}</version>
+        </dependency>
+
+        <!--
+          Actuator is OPTIONAL — the starter must work without it.
+          OndeMetricsActuatorEndpoint loads only when actuator types are
+          on the classpath (guarded by @ConditionalOnClass).
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-actuator</artifactId>
+            <version>${spring-boot.version}</version>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Configuration metadata generator for IDE auto-completion -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-configuration-processor</artifactId>
+            <version>${spring-boot.version}</version>
+            <optional>true</optional>
+        </dependency>
+
+        <!--
+          Actuator-autoconfigure: needed in TEST scope only so the existing
+          OndeAutoConfigurationTest (which references EndpointAutoConfiguration
+          and WebEndpointAutoConfiguration) compiles. The runtime starter
+          guards actuator types with @ConditionalOnClass so production
+          deployments without actuator on the classpath are unaffected.
+          (Carry-over compile gap from 09.11.0a; test compilation was already
+          broken before D52 / 09.16. Adding the missing test-scope dep here
+          is the minimal fix that keeps the new D52 starter tests runnable.)
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-actuator-autoconfigure</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- Test scope -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <version>${spring-boot.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <version>${assertj.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${maven-compiler-plugin.version}</version>
+                <configuration>
+                    <release>${maven.compiler.release}</release>
+                    <encoding>${project.build.sourceEncoding}</encoding>
+                    <parameters>true</parameters>
+                    <showWarnings>true</showWarnings>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire-plugin.version}</version>
+            </plugin>
+        </plugins>
+    </build>
+    <profiles>
+        <profile>
+            <id>sonatype-staging</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.4</version>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals><goal>sign</goal></goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.plugins</groupId>
+                        <artifactId>nexus-staging-maven-plugin</artifactId>
+                        <version>1.7.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <serverId>ossrh</serverId>
+                            <nexusUrl>https://s01.oss.sonatype.org/</nexusUrl>
+                            <autoReleaseAfterClose>false</autoReleaseAfterClose>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+            <distributionManagement>
+                <snapshotRepository>
+                    <id>ossrh</id>
+                    <url>https://s01.oss.sonatype.org/content/repositories/snapshots</url>
+                </snapshotRepository>
+                <repository>
+                    <id>ossrh</id>
+                    <url>https://s01.oss.sonatype.org/service/local/staging/deploy/</url>
+                </repository>
+            </distributionManagement>
+        </profile>
+    </profiles>
+</project>

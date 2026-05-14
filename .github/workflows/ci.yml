@@ -1,0 +1,43 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  # Required so dependency resolution against
+  # maven.pkg.github.com/aryamind-tech/* succeeds via PAT.
+  packages: read
+
+jobs:
+  build:
+    name: build & test (JDK 21)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          # No server-id: repo-committed settings.xml provides one <server>
+          # per pom <repositories> id. Auth via GITHUB_TOKEN_READ env var
+          # bound to ONDE_PACKAGES_PAT (org-wide read scope). Starter is
+          # terminal in the Onde dependency graph (no snapshot publish).
+
+      - name: Build & test
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          # Cross-repo dep resolution (onde-protocol / onde-sdk-java /
+          # onde-sdk-java-pro) needs org-wide read access via PAT.
+          # secrets.GITHUB_TOKEN only grants own-repo access.
+          GITHUB_TOKEN_READ: ${{ secrets.ONDE_PACKAGES_PAT }}
+          GITHUB_TOKEN: ${{ secrets.ONDE_PACKAGES_PAT }}
+        run: mvn -B -ntp -s settings.xml clean verify
