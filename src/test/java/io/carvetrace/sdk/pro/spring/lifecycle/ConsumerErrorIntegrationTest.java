@@ -17,7 +17,7 @@ import io.carvetrace.sdk.pro.consumer.ConsumerDispatcher;
 import io.carvetrace.sdk.pro.runtime.EventSink;
 import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
 import io.carvetrace.sdk.pro.runtime.OndeRuntime;
-import io.carvetrace.sdk.pro.spring.OndeBeanPostProcessor;
+import io.carvetrace.sdk.pro.spring.CarveBeanPostProcessor;
 import io.carvetrace.sdk.pro.spring.TestRuntimes;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -144,7 +144,7 @@ class ConsumerErrorIntegrationTest {
      * see that class's javadoc for why the autoconfig is excluded.
      */
     @SpringBootConfiguration
-    @EnableAutoConfiguration(exclude = io.carvetrace.sdk.pro.spring.OndeAutoConfiguration.class)
+    @EnableAutoConfiguration(exclude = io.carvetrace.sdk.pro.spring.CarveAutoConfiguration.class)
     @ComponentScan(
             basePackageClasses = TestConsumerApp.class,
             // Exclude the producer-side test bean — its @CarveConsumer would also register
@@ -177,9 +177,9 @@ class ConsumerErrorIntegrationTest {
         }
 
         @Bean
-        public OndeBeanPostProcessor ondeBeanPostProcessor(
+        public CarveBeanPostProcessor ondeBeanPostProcessor(
                 OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
-            return new OndeBeanPostProcessor(runtime, registrar);
+            return new CarveBeanPostProcessor(runtime, registrar);
         }
 
         @Bean

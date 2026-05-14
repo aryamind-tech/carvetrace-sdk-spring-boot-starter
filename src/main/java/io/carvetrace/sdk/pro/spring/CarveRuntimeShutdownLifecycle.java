@@ -17,7 +17,7 @@ import org.springframework.context.SmartLifecycle;
 
 /**
  * Spring lifecycle participation for {@link OndeRuntime#shutdown()} (D47.4c, F-16 closure,
- * prompt 09.07.1.1 Phase 4). Wired from {@link OndeAutoConfiguration} as a singleton bean.
+ * prompt 09.07.1.1 Phase 4). Wired from {@link CarveAutoConfiguration} as a singleton bean.
  *
  * <p>The shutdown happens via TWO complementary mechanisms:
  *
@@ -48,12 +48,12 @@ import org.springframework.context.SmartLifecycle;
  * destroy sequence — adopted here per the prompt's "fall back if needed" guidance to avoid
  * adding a new compile-scope dependency to the starter.
  */
-public class OndeRuntimeShutdownLifecycle implements SmartLifecycle, DisposableBean {
+public class CarveRuntimeShutdownLifecycle implements SmartLifecycle, DisposableBean {
 
     private final OndeRuntime runtime;
     private volatile boolean running = false;
 
-    public OndeRuntimeShutdownLifecycle(OndeRuntime runtime) {
+    public CarveRuntimeShutdownLifecycle(OndeRuntime runtime) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
     }
 

@@ -23,7 +23,7 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 
 /**
  * Spring {@link BeanPostProcessor} that auto-registers Onde-annotated beans through the existing
- * {@link OndeAnnotationRegistrar}. Created by {@link OndeAutoConfiguration} (D47.4.1, prompt
+ * {@link OndeAnnotationRegistrar}. Created by {@link CarveAutoConfiguration} (D47.4.1, prompt
  * 09.11.0a).
  *
  * <p>For every Spring bean post-construction, the processor:
@@ -41,12 +41,12 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
  * <p>The runtime reference is held to support post-registration hooks; v0.1.0 only uses it for
  * the actuator endpoint, but holding it now avoids a follow-up signature change.
  */
-public class OndeBeanPostProcessor implements BeanPostProcessor {
+public class CarveBeanPostProcessor implements BeanPostProcessor {
 
     private final OndeRuntime runtime;
     private final OndeAnnotationRegistrar registrar;
 
-    public OndeBeanPostProcessor(OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
+    public CarveBeanPostProcessor(OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.registrar = Objects.requireNonNull(registrar, "registrar");
     }

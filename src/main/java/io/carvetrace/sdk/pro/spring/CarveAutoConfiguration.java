@@ -43,8 +43,8 @@ import org.springframework.context.annotation.Bean;
  * Spring Boot auto-configuration for the Onde annotation runtime (D47.4.1, prompt 09.11.0a).
  *
  * <p>Wires {@link OndeRuntime}, {@link OndeAnnotationRegistrar}, the
- * {@link OndeBeanPostProcessor} that auto-discovers annotated beans, and (only when actuator
- * types are on the classpath) the {@link OndeMetricsActuatorEndpoint}. Every bean is
+ * {@link CarveBeanPostProcessor} that auto-discovers annotated beans, and (only when actuator
+ * types are on the classpath) the {@link CarveMetricsActuatorEndpoint}. Every bean is
  * {@link ConditionalOnMissingBean} so applications can override any of them.
  *
  * <h2>Loading</h2>
@@ -56,8 +56,8 @@ import org.springframework.context.annotation.Bean;
  */
 @AutoConfiguration
 @ConditionalOnClass({SpringApplication.class, OndeRuntime.class})
-@EnableConfigurationProperties(OndeProperties.class)
-public class OndeAutoConfiguration {
+@EnableConfigurationProperties(CarveProperties.class)
+public class CarveAutoConfiguration {
 
     /**
      * Build the central {@link OndeRuntime} bean. Customers who want to wire a custom
@@ -68,7 +68,7 @@ public class OndeAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public OndeRuntime ondeRuntime(
-            OndeProperties props,
+            CarveProperties props,
             ChainHeadStore chainHeadStore,
             ConsumerCheckpointer consumerCheckpointer,
             EventSigner signer,
@@ -91,9 +91,9 @@ public class OndeAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public OndeBeanPostProcessor ondeBeanPostProcessor(
+    public CarveBeanPostProcessor ondeBeanPostProcessor(
             OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
-        return new OndeBeanPostProcessor(runtime, registrar);
+        return new CarveBeanPostProcessor(runtime, registrar);
     }
 
     /**
@@ -104,27 +104,27 @@ public class OndeAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public OndeRuntimeShutdownLifecycle ondeRuntimeShutdownLifecycle(OndeRuntime runtime) {
-        return new OndeRuntimeShutdownLifecycle(runtime);
+    public CarveRuntimeShutdownLifecycle ondeRuntimeShutdownLifecycle(OndeRuntime runtime) {
+        return new CarveRuntimeShutdownLifecycle(runtime);
     }
 
     // --- Default collaborators (each is @ConditionalOnMissingBean so users can override) ---
 
     @Bean
     @ConditionalOnMissingBean
-    public ChainHeadStore ondeChainHeadStore(OndeProperties props) {
+    public ChainHeadStore ondeChainHeadStore(CarveProperties props) {
         return buildChainHeadStore(props);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public ConsumerCheckpointer ondeConsumerCheckpointer(OndeProperties props) {
+    public ConsumerCheckpointer ondeConsumerCheckpointer(CarveProperties props) {
         return buildConsumerCheckpointer(props);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public ProducerKeyMaterial ondeProducerKeyMaterial(OndeProperties props) {
+    public ProducerKeyMaterial ondeProducerKeyMaterial(CarveProperties props) {
         return loadKeyMaterial(props);
     }
 
@@ -206,7 +206,7 @@ public class OndeAutoConfiguration {
             prefix = "onde.signing",
             name = "type",
             havingValue = "pkcs11")
-    public Pkcs11EventSigner ondePkcs11Signer(OndeProperties props) {
+    public Pkcs11EventSigner ondePkcs11Signer(CarveProperties props) {
         return loadPkcs11Signer(props.signing().pkcs11());
     }
 
@@ -224,14 +224,14 @@ public class OndeAutoConfiguration {
     @Bean
     @ConditionalOnClass(name = "org.springframework.boot.actuate.endpoint.annotation.Endpoint")
     @ConditionalOnMissingBean
-    public OndeMetricsActuatorEndpoint ondeMetricsEndpoint(
+    public CarveMetricsActuatorEndpoint ondeMetricsEndpoint(
             OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
-        return new OndeMetricsActuatorEndpoint(runtime, registrar);
+        return new CarveMetricsActuatorEndpoint(runtime, registrar);
     }
 
     // --- Helpers (package-private for test introspection) ---
 
-    static ChainHeadStore buildChainHeadStore(OndeProperties props) {
+    static ChainHeadStore buildChainHeadStore(CarveProperties props) {
         String mode = props.store().mode();
         return switch (mode) {
             case "embedded" -> {
@@ -250,7 +250,7 @@ public class OndeAutoConfiguration {
         };
     }
 
-    static ConsumerCheckpointer buildConsumerCheckpointer(OndeProperties props) {
+    static ConsumerCheckpointer buildConsumerCheckpointer(CarveProperties props) {
         String mode = props.store().mode();
         return switch (mode) {
             case "embedded" -> {
@@ -269,7 +269,7 @@ public class OndeAutoConfiguration {
         };
     }
 
-    static ProducerKeyMaterial loadKeyMaterial(OndeProperties props) {
+    static ProducerKeyMaterial loadKeyMaterial(CarveProperties props) {
         String type = props.signing().type();
         return switch (type) {
             case "software" -> loadSoftwareKey(props.signing().keyPath());
@@ -293,7 +293,7 @@ public class OndeAutoConfiguration {
      *       identity)
      * </ul>
      */
-    private static ProducerKeyMaterial loadPkcs11Key(OndeProperties.Pkcs11Properties pkcs11) {
+    private static ProducerKeyMaterial loadPkcs11Key(CarveProperties.Pkcs11Properties pkcs11) {
         Pkcs11EventSigner signer = loadPkcs11Signer(pkcs11);
         String alias = pkcs11.keyAlias();
         PublicKey pub = signer.publicKey();
@@ -316,7 +316,7 @@ public class OndeAutoConfiguration {
      * SunPKCS11 provider per (library, slot) pair, so calling this twice during auto-config is
      * cheap — the second call reuses the cached provider.
      */
-    private static Pkcs11EventSigner loadPkcs11Signer(OndeProperties.Pkcs11Properties pkcs11) {
+    private static Pkcs11EventSigner loadPkcs11Signer(CarveProperties.Pkcs11Properties pkcs11) {
         if (pkcs11 == null) {
             throw new IllegalStateException(
                     "onde.signing.type=pkcs11 requires the onde.signing.pkcs11 block");

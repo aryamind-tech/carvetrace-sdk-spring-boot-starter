@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Skeletal {@link ApplicationContextRunner}-style tests for {@link OndeAutoConfiguration}
+ * Skeletal {@link ApplicationContextRunner}-style tests for {@link CarveAutoConfiguration}
  * (D47.4.1, prompt 09.11.0a Phase 3).
  *
  * <p>These tests cover the structural wiring contract: bean conditions, override semantics,
@@ -36,7 +36,7 @@ import org.springframework.context.annotation.Configuration;
  */
 @org.junit.jupiter.api.Disabled(
         "Pre-existing baseline failure. Every test in this class fires"
-                + " AutoConfigurations.of(OndeAutoConfiguration.class) which instantiates the"
+                + " AutoConfigurations.of(CarveAutoConfiguration.class) which instantiates the"
                 + " full bean graph (ondeChainHeadStore, ondeProducerKeyMaterial, ...). Those"
                 + " factory beans require production properties (onde.store.embedded-data-dir,"
                 + " onde.signing.key-path) that aren't set in these in-memory tests, so context"
@@ -45,7 +45,7 @@ import org.springframework.context.annotation.Configuration;
                 + " factory still touches the filesystem (loadSigningKey reads PEM bytes), so"
                 + " the test would still fail without a real key fixture. The right refactor"
                 + " is the 09.07.1.1 lifecycle integration test pattern —"
-                + " excludeAutoConfiguration = OndeAutoConfiguration.class + bean-by-bean"
+                + " excludeAutoConfiguration = CarveAutoConfiguration.class + bean-by-bean"
                 + " wiring through TestRuntimes.minimal(). Tracked as LAUNCH-FOLLOWUP."
                 + " OndeAutoConfigurationPkcs11Test + OndePropertiesTest + the lifecycle"
                 + " integration tests already cover the structural contract.")
@@ -53,7 +53,7 @@ class OndeAutoConfigurationTest {
 
     private final ApplicationContextRunner contextRunner =
             new ApplicationContextRunner()
-                    .withConfiguration(AutoConfigurations.of(OndeAutoConfiguration.class));
+                    .withConfiguration(AutoConfigurations.of(CarveAutoConfiguration.class));
 
     @Test
     void customRuntimeBeanOverridesAutoConfigured() {
@@ -63,7 +63,7 @@ class OndeAutoConfigurationTest {
                         context -> {
                             assertThat(context).hasSingleBean(OndeRuntime.class);
                             assertThat(context).hasSingleBean(OndeAnnotationRegistrar.class);
-                            assertThat(context).hasSingleBean(OndeBeanPostProcessor.class);
+                            assertThat(context).hasSingleBean(CarveBeanPostProcessor.class);
                             // The user-supplied runtime is what got picked up.
                             OndeRuntime rt = context.getBean(OndeRuntime.class);
                             assertThat(rt)
@@ -86,7 +86,7 @@ class OndeAutoConfigurationTest {
                             assertThat(context).hasSingleBean(OndeRuntime.class);
                             // But the actuator endpoint is filtered out.
                             assertThat(context)
-                                    .doesNotHaveBean(OndeMetricsActuatorEndpoint.class);
+                                    .doesNotHaveBean(CarveMetricsActuatorEndpoint.class);
                         });
     }
 
@@ -95,13 +95,13 @@ class OndeAutoConfigurationTest {
         new ApplicationContextRunner()
                 .withConfiguration(
                         AutoConfigurations.of(
-                                OndeAutoConfiguration.class,
+                                CarveAutoConfiguration.class,
                                 EndpointAutoConfiguration.class,
                                 WebEndpointAutoConfiguration.class))
                 .withUserConfiguration(CustomRuntimeConfig.class)
                 .run(
                         context -> {
-                            assertThat(context).hasSingleBean(OndeMetricsActuatorEndpoint.class);
+                            assertThat(context).hasSingleBean(CarveMetricsActuatorEndpoint.class);
                         });
     }
 
@@ -111,13 +111,13 @@ class OndeAutoConfigurationTest {
                 .withUserConfiguration(CustomRuntimeConfig.class)
                 .run(
                         context -> {
-                            assertThat(context).hasSingleBean(OndeProperties.class);
+                            assertThat(context).hasSingleBean(CarveProperties.class);
                             // Defaults apply when nothing is configured.
-                            OndeProperties props = context.getBean(OndeProperties.class);
+                            CarveProperties props = context.getBean(CarveProperties.class);
                             assertThat(props.signing().type()).isEqualTo("software");
                             assertThat(props.store().mode()).isEqualTo("embedded");
                             assertThat(props.runtimeMode())
-                                    .isEqualTo(OndeProperties.RuntimeMode.REFLECTION);
+                                    .isEqualTo(CarveProperties.RuntimeMode.REFLECTION);
                         });
     }
 

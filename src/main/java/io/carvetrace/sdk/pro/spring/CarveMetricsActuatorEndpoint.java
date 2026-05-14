@@ -23,7 +23,7 @@ import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
 
 /**
  * Spring Boot Actuator endpoint exposing {@link OndeMetrics} snapshots (D47.4.1, prompt
- * 09.11.0a). Registered by {@link OndeAutoConfiguration} only when actuator types are on the
+ * 09.11.0a). Registered by {@link CarveAutoConfiguration} only when actuator types are on the
  * classpath.
  *
  * <p>HTTP exposure depends on the application's actuator config, e.g.:
@@ -45,12 +45,12 @@ import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
  * across the registrar's known consumer ids.
  */
 @Endpoint(id = "onde")
-public class OndeMetricsActuatorEndpoint {
+public class CarveMetricsActuatorEndpoint {
 
     private final OndeRuntime runtime;
     private final OndeAnnotationRegistrar registrar;
 
-    public OndeMetricsActuatorEndpoint(OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
+    public CarveMetricsActuatorEndpoint(OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.registrar = Objects.requireNonNull(registrar, "registrar");
     }

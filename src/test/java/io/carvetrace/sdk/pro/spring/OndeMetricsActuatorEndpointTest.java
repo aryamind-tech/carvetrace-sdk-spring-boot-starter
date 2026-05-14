@@ -15,7 +15,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests for {@link OndeMetricsActuatorEndpoint} (D47.4.1, prompt 09.11.0a Phase 6).
+ * Tests for {@link CarveMetricsActuatorEndpoint} (D47.4.1, prompt 09.11.0a Phase 6).
  *
  * <p>Skeletal — verifies the read-operation returns the expected payload shape. End-to-end
  * actuator-over-HTTP exposure is exercised by the auto-configuration test which asserts the
@@ -28,7 +28,7 @@ class OndeMetricsActuatorEndpointTest {
     void emptyRuntimeProducesZeroAggregates() {
         OndeRuntime rt = TestRuntimes.minimal();
         OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
-        OndeMetricsActuatorEndpoint ep = new OndeMetricsActuatorEndpoint(rt, registrar);
+        CarveMetricsActuatorEndpoint ep = new CarveMetricsActuatorEndpoint(rt, registrar);
 
         Map<String, Object> snap = ep.metrics();
 
@@ -44,7 +44,7 @@ class OndeMetricsActuatorEndpointTest {
     void invocationsAreReflectedInAggregate() {
         OndeRuntime rt = TestRuntimes.minimal();
         OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
-        OndeMetricsActuatorEndpoint ep = new OndeMetricsActuatorEndpoint(rt, registrar);
+        CarveMetricsActuatorEndpoint ep = new CarveMetricsActuatorEndpoint(rt, registrar);
 
         // Drive the metrics directly — the registrar -> dispatcher -> metrics path is
         // exercised by onde-sdk-java-pro tests; here we only assert the endpoint

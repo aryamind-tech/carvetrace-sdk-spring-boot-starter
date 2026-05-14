@@ -34,17 +34,17 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * <p>All sub-records use Spring Boot's kebab-case property mapping
  * (e.g. {@code embeddedDataDir} ↔ {@code embedded-data-dir}). Defaults
  * are provided so a minimal application.yml that omits a section still
- * produces a working {@code OndeProperties} instance.
+ * produces a working {@code CarveProperties} instance.
  */
 @ConfigurationProperties(prefix = "onde")
-public record OndeProperties(
+public record CarveProperties(
         SigningProperties signing,
         StoreProperties store,
         ConsumerProperties consumer,
         RuntimeMode runtimeMode) {
 
     /** Compact constructor that fills in null sub-records with defaults. */
-    public OndeProperties {
+    public CarveProperties {
         if (signing == null) {
             signing = SigningProperties.defaults();
         }

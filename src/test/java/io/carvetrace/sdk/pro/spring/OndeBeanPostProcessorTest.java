@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.aop.framework.ProxyFactory;
 
 /**
- * Unit tests for {@link OndeBeanPostProcessor} (D47.4.1, prompt 09.11.0a Phase 4). Skeletal —
+ * Unit tests for {@link CarveBeanPostProcessor} (D47.4.1, prompt 09.11.0a Phase 4). Skeletal —
  * exercises annotation-presence detection, AOP proxy unwrapping, and the no-annotation
  * short-circuit.
  *
@@ -35,7 +35,7 @@ class OndeBeanPostProcessorTest {
     void producerAnnotatedBeanIsRegistered() {
         OndeRuntime rt = TestRuntimes.minimal();
         OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
-        OndeBeanPostProcessor pp = new OndeBeanPostProcessor(rt, registrar);
+        CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
         ProducerBean bean = new ProducerBean();
 
         Object out = pp.postProcessAfterInitialization(bean, "producerBean");
@@ -49,7 +49,7 @@ class OndeBeanPostProcessorTest {
     void consumerAnnotatedBeanIsRegistered() {
         OndeRuntime rt = TestRuntimes.minimal();
         OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
-        OndeBeanPostProcessor pp = new OndeBeanPostProcessor(rt, registrar);
+        CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
         ConsumerBean bean = new ConsumerBean();
 
         Object out = pp.postProcessAfterInitialization(bean, "consumerBean");
@@ -62,7 +62,7 @@ class OndeBeanPostProcessorTest {
     void aggregationAnnotatedBeanIsAcceptedWithoutError() {
         OndeRuntime rt = TestRuntimes.minimal();
         OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
-        OndeBeanPostProcessor pp = new OndeBeanPostProcessor(rt, registrar);
+        CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
         AggregationBean bean = new AggregationBean();
 
         // OndeAnnotationRegistrar deliberately skips aggregation methods — the assertion
@@ -75,7 +75,7 @@ class OndeBeanPostProcessorTest {
     void beanWithoutOndeAnnotationsIsLeftAlone() {
         OndeRuntime rt = TestRuntimes.minimal();
         OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
-        OndeBeanPostProcessor pp = new OndeBeanPostProcessor(rt, registrar);
+        CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
         PlainBean bean = new PlainBean();
 
         Object out = pp.postProcessAfterInitialization(bean, "plainBean");
@@ -94,7 +94,7 @@ class OndeBeanPostProcessorTest {
     void aopProxiedBeanIsUnwrappedToTargetClass() {
         OndeRuntime rt = TestRuntimes.minimal();
         OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
-        OndeBeanPostProcessor pp = new OndeBeanPostProcessor(rt, registrar);
+        CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
 
         ConsumerBean target = new ConsumerBean();
         Object proxy = new ProxyFactory(target).getProxy();

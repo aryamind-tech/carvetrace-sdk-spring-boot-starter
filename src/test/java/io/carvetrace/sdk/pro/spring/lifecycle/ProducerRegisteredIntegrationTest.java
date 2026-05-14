@@ -14,7 +14,7 @@ import io.carvetrace.protocol.lifecycle.LifecycleSchemaHashes;
 import io.carvetrace.sdk.pro.runtime.EventSink;
 import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
 import io.carvetrace.sdk.pro.runtime.OndeRuntime;
-import io.carvetrace.sdk.pro.spring.OndeBeanPostProcessor;
+import io.carvetrace.sdk.pro.spring.CarveBeanPostProcessor;
 import io.carvetrace.sdk.pro.spring.TestRuntimes;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,16 +46,16 @@ import org.springframework.context.annotation.ComponentScan;
  *       AND increments the metric counter (D47.2c, 09.07.1.1 Phase 3).
  *   <li>{@code OndeRuntime} implements {@code AutoCloseable} and exposes {@code shutdown()},
  *       which fans out a {@code producer.suspended} event per registered producer-id.
- *       {@code OndeRuntimeShutdownLifecycle} ({@code SmartLifecycle} + {@code DisposableBean})
+ *       {@code CarveRuntimeShutdownLifecycle} ({@code SmartLifecycle} + {@code DisposableBean})
  *       wires this to Spring context shutdown (D47.4c, 09.07.1.1 Phase 4).
  * </ul>
  *
  * <h2>Test bootstrap</h2>
  *
- * <p>This test deliberately does NOT use the full {@code OndeAutoConfiguration} — that
+ * <p>This test deliberately does NOT use the full {@code CarveAutoConfiguration} — that
  * autoconfig requires {@code onde.store.embedded-data-dir} + a real EC key on disk, which
  * collide with the integration-test goal of exercising the lifecycle emission seam in
- * isolation. Instead the test wires the {@link OndeBeanPostProcessor} directly with a
+ * isolation. Instead the test wires the {@link CarveBeanPostProcessor} directly with a
  * test-supplied {@link OndeRuntime} backed by {@link TestRuntimes#minimalWithSink}, so the
  * {@link LifecycleEventCapture} sink receives every event the runtime would publish.
  *
@@ -70,7 +70,7 @@ import org.springframework.context.annotation.ComponentScan;
  * <p>For the shutdown test, the test method explicitly invokes {@code runtime.close()} so the
  * suspend events land synchronously inside the test method. Closing through the
  * {@link OndeRuntime} {@code AutoCloseable} contract exercises the same code path that the
- * Spring {@code OndeRuntimeShutdownLifecycle} would drive at context shutdown (the bean's
+ * Spring {@code CarveRuntimeShutdownLifecycle} would drive at context shutdown (the bean's
  * unit test in {@code OndeRuntimeShutdownLifecycleTest} verifies the Spring-side wiring; this
  * integration test verifies the runtime-driven emission seam end-to-end).
  */
@@ -207,14 +207,14 @@ class ProducerRegisteredIntegrationTest {
     }
 
     /**
-     * Minimal Spring Boot application that wires the {@link OndeBeanPostProcessor} directly
-     * (bypassing {@link io.carvetrace.sdk.pro.spring.OndeAutoConfiguration}) so the integration test
+     * Minimal Spring Boot application that wires the {@link CarveBeanPostProcessor} directly
+     * (bypassing {@link io.carvetrace.sdk.pro.spring.CarveAutoConfiguration}) so the integration test
      * does not need an on-disk EC key or a configured embedded data directory. The bean
      * post-processor is the wiring under test; replacing the auto-config with explicit beans
      * keeps the test focused on the lifecycle-emission seam.
      */
     @SpringBootConfiguration
-    @EnableAutoConfiguration(exclude = io.carvetrace.sdk.pro.spring.OndeAutoConfiguration.class)
+    @EnableAutoConfiguration(exclude = io.carvetrace.sdk.pro.spring.CarveAutoConfiguration.class)
     @ComponentScan(
             basePackageClasses = TestProducerApp.class,
             // Restrict the scan to TestProducerService only — without the explicit filter,
@@ -250,9 +250,9 @@ class ProducerRegisteredIntegrationTest {
         }
 
         @Bean
-        public OndeBeanPostProcessor ondeBeanPostProcessor(
+        public CarveBeanPostProcessor ondeBeanPostProcessor(
                 OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
-            return new OndeBeanPostProcessor(runtime, registrar);
+            return new CarveBeanPostProcessor(runtime, registrar);
         }
     }
 }

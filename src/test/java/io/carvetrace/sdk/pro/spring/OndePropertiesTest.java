@@ -16,7 +16,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 /**
- * Tests for {@link OndeProperties} kebab-case binding from Spring's environment (D47.4.2,
+ * Tests for {@link CarveProperties} kebab-case binding from Spring's environment (D47.4.2,
  * prompt 09.11.0a Phase 5). Skeletal — exercises representative property paths and the
  * default fall-through.
  */
@@ -36,7 +36,7 @@ class OndePropertiesTest {
                         "onde.runtime-mode=REFLECTION")
                 .run(
                         ctx -> {
-                            OndeProperties props = ctx.getBean(OndeProperties.class);
+                            CarveProperties props = ctx.getBean(CarveProperties.class);
                             assertThat(props.signing().type()).isEqualTo("software");
                             assertThat(props.signing().keyPath())
                                     .isEqualTo(Path.of("/var/onde/producer-key.pem"));
@@ -46,7 +46,7 @@ class OndePropertiesTest {
                             assertThat(props.consumer().reorderBufferTtl())
                                     .isEqualTo(Duration.ofMinutes(5));
                             assertThat(props.runtimeMode())
-                                    .isEqualTo(OndeProperties.RuntimeMode.REFLECTION);
+                                    .isEqualTo(CarveProperties.RuntimeMode.REFLECTION);
                         });
     }
 
@@ -54,13 +54,13 @@ class OndePropertiesTest {
     void defaultsAppliedWhenNothingConfigured() {
         runner.run(
                 ctx -> {
-                    OndeProperties props = ctx.getBean(OndeProperties.class);
+                    CarveProperties props = ctx.getBean(CarveProperties.class);
                     // The compact constructor fills in all sub-records.
                     assertThat(props.signing()).isNotNull();
                     assertThat(props.store()).isNotNull();
                     assertThat(props.consumer()).isNotNull();
                     assertThat(props.runtimeMode())
-                            .isEqualTo(OndeProperties.RuntimeMode.REFLECTION);
+                            .isEqualTo(CarveProperties.RuntimeMode.REFLECTION);
                     assertThat(props.signing().type()).isEqualTo("software");
                     assertThat(props.store().mode()).isEqualTo("embedded");
                 });
@@ -79,7 +79,7 @@ class OndePropertiesTest {
                         "onde.signing.pkcs11.pin-env-var=HSM_PIN")
                 .run(
                         ctx -> {
-                            OndeProperties props = ctx.getBean(OndeProperties.class);
+                            CarveProperties props = ctx.getBean(CarveProperties.class);
                             assertThat(props.signing().type()).isEqualTo("pkcs11");
                             assertThat(props.signing().pkcs11()).isNotNull();
                             assertThat(props.signing().pkcs11().configPath())
@@ -98,12 +98,12 @@ class OndePropertiesTest {
         runner.withPropertyValues("onde.runtime-mode=ANNOTATION_PROCESSING")
                 .run(
                         ctx -> {
-                            OndeProperties props = ctx.getBean(OndeProperties.class);
+                            CarveProperties props = ctx.getBean(CarveProperties.class);
                             assertThat(props.runtimeMode())
-                                    .isEqualTo(OndeProperties.RuntimeMode.ANNOTATION_PROCESSING);
+                                    .isEqualTo(CarveProperties.RuntimeMode.ANNOTATION_PROCESSING);
                         });
     }
 
-    @EnableConfigurationProperties(OndeProperties.class)
+    @EnableConfigurationProperties(CarveProperties.class)
     static class EnablePropsConfig {}
 }
