@@ -216,23 +216,16 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- v0.1.1 outbox tests : H2 in-memory DB + JPA + AOP for the integration test. -->
+        <!-- v0.1.1 outbox tests : H2 in-memory DB. The JPA + AOP starters are
+             already declared above as optional compile-scope deps; Maven was
+             dropping them to test-scope-only here because of the duplicate
+             groupId:artifactId declaration. The fix is just to omit the
+             duplicates: optional compile-scope deps are still visible in
+             the test classpath of THIS module. -->
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
             <version>2.2.224</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-data-jpa</artifactId>
-            <version>${spring-boot.version}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
-            <version>${spring-boot.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

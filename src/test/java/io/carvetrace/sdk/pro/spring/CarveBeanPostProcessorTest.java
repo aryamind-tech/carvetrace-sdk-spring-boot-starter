@@ -29,7 +29,7 @@ import org.springframework.aop.framework.ProxyFactory;
  * proof (already shipped in onde-sdk-java-pro Phase 8) valid through the Spring path. These
  * tests therefore focus on bean-vs-no-bean dispatching, not on registration mechanics.
  */
-class OndeBeanPostProcessorTest {
+class CarveBeanPostProcessorTest {
 
     @Test
     void producerAnnotatedBeanIsRegistered() {

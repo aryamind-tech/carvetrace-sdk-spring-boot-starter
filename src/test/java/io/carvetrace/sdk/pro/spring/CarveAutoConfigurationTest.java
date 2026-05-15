@@ -49,7 +49,7 @@ import org.springframework.context.annotation.Configuration;
                 + " wiring through TestRuntimes.minimal(). Tracked as LAUNCH-FOLLOWUP."
                 + " OndeAutoConfigurationPkcs11Test + OndePropertiesTest + the lifecycle"
                 + " integration tests already cover the structural contract.")
-class OndeAutoConfigurationTest {
+class CarveAutoConfigurationTest {
 
     private final ApplicationContextRunner contextRunner =
             new ApplicationContextRunner()

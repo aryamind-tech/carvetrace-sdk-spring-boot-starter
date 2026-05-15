@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
  * endpoint bean is present when the actuator classes are on the classpath; this test focuses
  * on the payload contract.
  */
-class OndeMetricsActuatorEndpointTest {
+class CarveMetricsActuatorEndpointTest {
 
     @Test
     void emptyRuntimeProducesZeroAggregates() {

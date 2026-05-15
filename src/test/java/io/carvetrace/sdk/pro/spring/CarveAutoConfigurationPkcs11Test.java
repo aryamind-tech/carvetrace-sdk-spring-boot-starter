@@ -16,7 +16,7 @@ import org.junit.jupiter.api.Test;
  * Pure validation-path coverage — no SunPKCS11 provider is instantiated. End-to-end SoftHSM2
  * coverage lives in {@code onde-sdk-java-core}'s gated test suite.
  */
-class OndeAutoConfigurationPkcs11Test {
+class CarveAutoConfigurationPkcs11Test {
 
     @Test
     void rejectsMissingPkcs11Block() {

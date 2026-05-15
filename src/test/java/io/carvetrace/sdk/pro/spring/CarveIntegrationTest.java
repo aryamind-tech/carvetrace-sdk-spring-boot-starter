@@ -45,8 +45,8 @@ import org.springframework.context.annotation.Import;
                 + " Structural contract (context boots, consumer registered) is already"
                 + " covered by ConsumerErrorIntegrationTest + ProducerRegisteredIntegrationTest.")
 @SpringBootTest(
-        classes = {SampleProducerApp.class, OndeIntegrationTest.RuntimeOverrideConfig.class})
-class OndeIntegrationTest {
+        classes = {SampleProducerApp.class, CarveIntegrationTest.RuntimeOverrideConfig.class})
+class CarveIntegrationTest {
 
     @Autowired private CarveRuntime ondeRuntime;
     @Autowired private CarveAnnotationRegistrar registrar;

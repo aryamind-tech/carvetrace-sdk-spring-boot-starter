@@ -20,7 +20,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
  * prompt 09.11.0a Phase 5). Skeletal — exercises representative property paths and the
  * default fall-through.
  */
-class OndePropertiesTest {
+class CarvePropertiesTest {
 
     private final ApplicationContextRunner runner =
             new ApplicationContextRunner().withUserConfiguration(EnablePropsConfig.class);
