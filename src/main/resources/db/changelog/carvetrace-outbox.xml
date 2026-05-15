@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                            http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+    <!--
+      v0.1.1 outbox table — pairs the @CarveOutboxProducer aspect with a
+      JPA-backed write-ahead log that the OutboxScheduler drains into the
+      producer's chain. Operators include this changelog by adding to
+      their Liquibase master changelog :
+
+        <include file="db/changelog/carvetrace-outbox.xml"
+                 relativeToChangelogFile="false"/>
+
+      Or use Spring Boot's `spring.liquibase.change-log` to point directly here.
+    -->
+    <changeSet id="carvetrace-outbox-1" author="carvetrace">
+        <createTable tableName="carvetrace_outbox">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true"/>
+            </column>
+            <column name="producer_id" type="VARCHAR(255)"/>
+            <column name="payload" type="BLOB"/>
+            <column name="event_type" type="VARCHAR(255)"/>
+            <column name="intended_after" type="BLOB"/>
+            <column name="created_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="published_at" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="retry_count" type="INTEGER" defaultValueNumeric="0"/>
+            <column name="status" type="VARCHAR(20)"/>
+        </createTable>
+        <createIndex tableName="carvetrace_outbox"
+                     indexName="idx_carvetrace_outbox_status_created">
+            <column name="status"/>
+            <column name="created_at"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>
