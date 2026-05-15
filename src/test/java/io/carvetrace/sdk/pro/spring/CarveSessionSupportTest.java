@@ -4,8 +4,9 @@
  */
 package io.carvetrace.sdk.pro.spring;
 
-import static org.junit.jupiter.api.Assertions.*;
-
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import io.carvetrace.sdk.pii.EnvPseudonymKeyStore;
 import io.carvetrace.sdk.pii.HmacPseudonymizer;
 import io.carvetrace.sdk.pii.Pseudonymizer;
