@@ -4,6 +4,12 @@
  */
 package io.carvetrace.sdk.pro.spring.outbox;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.DistributionSummary;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Metrics;
+import io.micrometer.core.instrument.Timer;
 import java.time.Instant;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -34,6 +40,13 @@ public class OutboxScheduler {
     private final int batchSize;
     private final int maxRetries;
     private final long retryBackoffMs;
+    // v0.2.1 — Micrometer instrumentation. publishedSuccess / publishedFailure counters,
+    // duration timer for publishOne, distribution-summary for end-to-end publish lag (ms
+    // from createdAt to publishedAt). pending count is a polled gauge.
+    private final Counter publishedSuccessCounter;
+    private final Counter publishedFailureCounter;
+    private final Timer publishDurationTimer;
+    private final DistributionSummary publishLagSummary;
 
     public OutboxScheduler(
             OutboxRepository repository,
@@ -41,11 +54,52 @@ public class OutboxScheduler {
             int batchSize,
             int maxRetries,
             long retryBackoffMs) {
+        this(repository, publisher, batchSize, maxRetries, retryBackoffMs, Metrics.globalRegistry);
+    }
+
+    /** v0.2.1 overload accepting an explicit MeterRegistry. */
+    public OutboxScheduler(
+            OutboxRepository repository,
+            BiConsumer<OutboxEntry, OutboxRepository> publisher,
+            int batchSize,
+            int maxRetries,
+            long retryBackoffMs,
+            MeterRegistry meterRegistry) {
         this.repository = repository;
         this.publisher = publisher;
         this.batchSize = batchSize;
         this.maxRetries = maxRetries;
         this.retryBackoffMs = retryBackoffMs;
+        this.publishedSuccessCounter = Counter.builder("carvetrace_outbox_published_total")
+                .description("Outbox entries successfully published")
+                .tag("status", "success")
+                .register(meterRegistry);
+        this.publishedFailureCounter = Counter.builder("carvetrace_outbox_published_total")
+                .description("Outbox entries that failed to publish")
+                .tag("status", "failure")
+                .register(meterRegistry);
+        this.publishDurationTimer = Timer.builder("carvetrace_outbox_publish_duration_seconds")
+                .description("Latency of a single publishOne attempt")
+                .publishPercentileHistogram()
+                .register(meterRegistry);
+        this.publishLagSummary = DistributionSummary
+                .builder("carvetrace_outbox_publish_lag_seconds")
+                .description("Lag in seconds between OutboxEntry creation and successful publish")
+                .baseUnit("seconds")
+                .publishPercentileHistogram()
+                .register(meterRegistry);
+        Gauge.builder("carvetrace_outbox_pending_count", this, OutboxScheduler::pendingCount)
+                .description("Number of pending outbox entries (polled gauge)")
+                .register(meterRegistry);
+    }
+
+    /** v0.2.1 — gauge support for pending count. */
+    long pendingCount() {
+        try {
+            return repository.countByStatus(OutboxEntry.Status.PENDING);
+        } catch (Exception e) {
+            return -1L;
+        }
     }
 
     /**
@@ -77,14 +131,22 @@ public class OutboxScheduler {
             long sinceCreation = System.currentTimeMillis() - entry.getCreatedAt().toEpochMilli();
             if (sinceCreation < backoff) return;
         }
+        Timer.Sample sample = Timer.start();
         try {
             entry.setStatus(OutboxEntry.Status.PUBLISHING);
             repository.save(entry);
             publisher.accept(entry, repository);
+            Instant publishedAt = Instant.now();
             entry.setStatus(OutboxEntry.Status.PUBLISHED);
-            entry.setPublishedAt(Instant.now());
+            entry.setPublishedAt(publishedAt);
             repository.save(entry);
+            sample.stop(publishDurationTimer);
+            publishedSuccessCounter.increment();
+            long lagSeconds = (publishedAt.toEpochMilli() - entry.getCreatedAt().toEpochMilli()) / 1000L;
+            publishLagSummary.record(Math.max(0L, lagSeconds));
         } catch (Exception e) {
+            sample.stop(publishDurationTimer);
+            publishedFailureCounter.increment();
             entry.setRetryCount(entry.getRetryCount() + 1);
             if (entry.getRetryCount() >= maxRetries) {
                 entry.setStatus(OutboxEntry.Status.FAILED);

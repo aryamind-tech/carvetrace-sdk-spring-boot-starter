@@ -15,4 +15,9 @@ public interface OutboxRepository extends JpaRepository<OutboxEntry, Long> {
     /** Find PENDING rows in insertion order, capped at {@code pageable.pageSize}. */
     @Query("SELECT e FROM OutboxEntry e WHERE e.status = :status ORDER BY e.createdAt ASC")
     List<OutboxEntry> findByStatus(@Param("status") OutboxEntry.Status status, Pageable pageable);
+
+    /** v0.2.1 — total count of rows in a given status. Used by the
+     *  carvetrace_outbox_pending_count gauge. */
+    @Query("SELECT COUNT(e) FROM OutboxEntry e WHERE e.status = :status")
+    long countByStatus(@Param("status") OutboxEntry.Status status);
 }
