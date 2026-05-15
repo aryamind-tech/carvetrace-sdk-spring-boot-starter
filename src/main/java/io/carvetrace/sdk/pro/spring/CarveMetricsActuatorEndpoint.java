@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of CarveTrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  *
@@ -33,7 +33,7 @@ import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
  *   endpoints:
  *     web:
  *       exposure:
- *         include: onde,health,info
+ *         include: carvetrace,health,info,prometheus
  * }</pre>
  *
  * <p>The endpoint returns a map keyed by registered consumer id with per-consumer
@@ -44,7 +44,7 @@ import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
  * {@code CarveMetrics} only exposes per-id snapshot accessors. The endpoint therefore aggregates
  * across the registrar's known consumer ids.
  */
-@Endpoint(id = "onde")
+@Endpoint(id = "carvetrace")
 public class CarveMetricsActuatorEndpoint {
 
     private final CarveRuntime runtime;

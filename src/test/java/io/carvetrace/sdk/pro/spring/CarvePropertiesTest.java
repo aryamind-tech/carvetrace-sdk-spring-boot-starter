@@ -28,12 +28,12 @@ class CarvePropertiesTest {
     @Test
     void kebabCaseBindingProducesExpectedRecord() {
         runner.withPropertyValues(
-                        "onde.signing.type=software",
-                        "onde.signing.key-path=/var/onde/producer-key.pem",
-                        "onde.store.mode=embedded",
-                        "onde.store.embedded-data-dir=/var/onde/data",
-                        "onde.consumer.reorder-buffer-ttl=PT5M",
-                        "onde.runtime-mode=REFLECTION")
+                        "carvetrace.signing.type=software",
+                        "carvetrace.signing.key-path=/var/onde/producer-key.pem",
+                        "carvetrace.store.mode=embedded",
+                        "carvetrace.store.embedded-data-dir=/var/onde/data",
+                        "carvetrace.consumer.reorder-buffer-ttl=PT5M",
+                        "carvetrace.runtime-mode=REFLECTION")
                 .run(
                         ctx -> {
                             CarveProperties props = ctx.getBean(CarveProperties.class);
@@ -72,11 +72,11 @@ class CarvePropertiesTest {
         // application.yml-style kebab-case property paths that the auto-configuration
         // expects. This is a binding test only — the SDK call is exercised separately.
         runner.withPropertyValues(
-                        "onde.signing.type=pkcs11",
-                        "onde.signing.pkcs11.config-path=/usr/lib/softhsm/libsofthsm2.so",
-                        "onde.signing.pkcs11.token-label=onde-test",
-                        "onde.signing.pkcs11.key-alias=onde-producer-key",
-                        "onde.signing.pkcs11.pin-env-var=HSM_PIN")
+                        "carvetrace.signing.type=pkcs11",
+                        "carvetrace.signing.pkcs11.config-path=/usr/lib/softhsm/libsofthsm2.so",
+                        "carvetrace.signing.pkcs11.token-label=onde-test",
+                        "carvetrace.signing.pkcs11.key-alias=onde-producer-key",
+                        "carvetrace.signing.pkcs11.pin-env-var=HSM_PIN")
                 .run(
                         ctx -> {
                             CarveProperties props = ctx.getBean(CarveProperties.class);
@@ -95,7 +95,7 @@ class CarvePropertiesTest {
 
     @Test
     void runtimeModeAcceptsAnnotationProcessing() {
-        runner.withPropertyValues("onde.runtime-mode=ANNOTATION_PROCESSING")
+        runner.withPropertyValues("carvetrace.runtime-mode=ANNOTATION_PROCESSING")
                 .run(
                         ctx -> {
                             CarveProperties props = ctx.getBean(CarveProperties.class);

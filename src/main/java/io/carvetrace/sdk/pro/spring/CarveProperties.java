@@ -16,7 +16,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * Configuration properties for the Onde Spring Boot starter (D47.4.2, prompt 09.11.0a).
- * Bound from {@code application.yml} under prefix {@code onde}:
+ * Bound from {@code application.yml} under prefix {@code carvetrace}:
  *
  * <pre>{@code
  * onde:
@@ -36,7 +36,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * are provided so a minimal application.yml that omits a section still
  * produces a working {@code CarveProperties} instance.
  */
-@ConfigurationProperties(prefix = "onde")
+@ConfigurationProperties(prefix = "carvetrace")
 public record CarveProperties(
         SigningProperties signing,
         StoreProperties store,

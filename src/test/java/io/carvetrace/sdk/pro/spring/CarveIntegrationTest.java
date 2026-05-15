@@ -37,7 +37,7 @@ import org.springframework.context.annotation.Import;
                 + " brings up CarveAutoConfiguration in full and Spring instantiates every"
                 + " intermediate factory bean (ondeProducerKeyMaterial, ondeChainHeadStore,"
                 + " etc.) before the @Bean overrides take effect. Those intermediates require"
-                + " production properties (onde.signing.key-path, onde.store.embedded-data-dir,"
+                + " production properties (carvetrace.signing.key-path, carvetrace.store.embedded-data-dir,"
                 + " ...) that aren't set in this in-memory test. The 09.07.1.1 lifecycle"
                 + " integration tests use the right pattern — @SpringBootConfiguration +"
                 + " excludeAutoConfiguration = CarveAutoConfiguration.class + bean-by-bean"

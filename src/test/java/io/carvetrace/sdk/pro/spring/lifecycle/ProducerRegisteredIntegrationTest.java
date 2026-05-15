@@ -53,7 +53,7 @@ import org.springframework.context.annotation.ComponentScan;
  * <h2>Test bootstrap</h2>
  *
  * <p>This test deliberately does NOT use the full {@code CarveAutoConfiguration} — that
- * autoconfig requires {@code onde.store.embedded-data-dir} + a real EC key on disk, which
+ * autoconfig requires {@code carvetrace.store.embedded-data-dir} + a real EC key on disk, which
  * collide with the integration-test goal of exercising the lifecycle emission seam in
  * isolation. Instead the test wires the {@link CarveBeanPostProcessor} directly with a
  * test-supplied {@link CarveRuntime} backed by {@link TestRuntimes#minimalWithSink}, so the

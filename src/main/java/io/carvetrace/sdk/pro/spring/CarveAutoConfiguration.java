@@ -193,7 +193,7 @@ public class CarveAutoConfiguration {
 
     /**
      * F-STORE-QUERY-ERGONOMICS item 12 — expose the {@link Pkcs11EventSigner} as a bean when
-     * {@code onde.signing.type=pkcs11}. Applications that need direct HSM metadata access (e.g.
+     * {@code carvetrace.signing.type=pkcs11}. Applications that need direct HSM metadata access (e.g.
      * to retrieve the public key for trust-store setup) inject this bean; the canonical signing
      * entry point remains {@link #ondeEventSigner}, which wraps the same PKCS#11 private-key
      * handle as a standard {@link EventSigner}. The {@code @ConditionalOnProperty} guard means
@@ -203,7 +203,7 @@ public class CarveAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(
-            prefix = "onde.signing",
+            prefix = "carvetrace.signing",
             name = "type",
             havingValue = "pkcs11")
     public Pkcs11EventSigner ondePkcs11Signer(CarveProperties props) {
@@ -238,15 +238,15 @@ public class CarveAutoConfiguration {
                 Path dir = props.store().embeddedDataDir();
                 if (dir == null) {
                     throw new IllegalStateException(
-                            "onde.store.mode=embedded requires onde.store.embedded-data-dir");
+                            "carvetrace.store.mode=embedded requires carvetrace.store.embedded-data-dir");
                 }
                 yield new EmbeddedChainHeadStore(dir.resolve("head"));
             }
             case "store" -> throw new IllegalStateException(
-                    "onde.store.mode=store ships in v0.1.1 — wire a custom ChainHeadStore @Bean"
+                    "carvetrace.store.mode=store ships in v0.1.1 — wire a custom ChainHeadStore @Bean"
                             + " for v0.1.0");
             default -> throw new IllegalStateException(
-                    "unknown onde.store.mode: " + mode + " (expected: embedded | store)");
+                    "unknown carvetrace.store.mode: " + mode + " (expected: embedded | store)");
         };
     }
 
@@ -257,15 +257,15 @@ public class CarveAutoConfiguration {
                 Path dir = props.store().embeddedDataDir();
                 if (dir == null) {
                     throw new IllegalStateException(
-                            "onde.store.mode=embedded requires onde.store.embedded-data-dir");
+                            "carvetrace.store.mode=embedded requires carvetrace.store.embedded-data-dir");
                 }
                 yield new EmbeddedConsumerCheckpointer(dir.resolve("cp"));
             }
             case "store" -> throw new IllegalStateException(
-                    "onde.store.mode=store ships in v0.1.1 — wire a custom ConsumerCheckpointer"
+                    "carvetrace.store.mode=store ships in v0.1.1 — wire a custom ConsumerCheckpointer"
                             + " @Bean for v0.1.0");
             default -> throw new IllegalStateException(
-                    "unknown onde.store.mode: " + mode + " (expected: embedded | store)");
+                    "unknown carvetrace.store.mode: " + mode + " (expected: embedded | store)");
         };
     }
 
@@ -275,7 +275,7 @@ public class CarveAutoConfiguration {
             case "software" -> loadSoftwareKey(props.signing().keyPath());
             case "pkcs11" -> loadPkcs11Key(props.signing().pkcs11());
             default -> throw new IllegalStateException(
-                    "unknown onde.signing.type: " + type + " (expected: software | pkcs11)");
+                    "unknown carvetrace.signing.type: " + type + " (expected: software | pkcs11)");
         };
     }
 
@@ -319,29 +319,29 @@ public class CarveAutoConfiguration {
     private static Pkcs11EventSigner loadPkcs11Signer(CarveProperties.Pkcs11Properties pkcs11) {
         if (pkcs11 == null) {
             throw new IllegalStateException(
-                    "onde.signing.type=pkcs11 requires the onde.signing.pkcs11 block");
+                    "carvetrace.signing.type=pkcs11 requires the carvetrace.signing.pkcs11 block");
         }
         String configPath = pkcs11.configPath();
         String alias = pkcs11.keyAlias();
         String pinEnv = pkcs11.pinEnvVar();
         if (configPath == null || configPath.isBlank()) {
             throw new IllegalStateException(
-                    "onde.signing.pkcs11.config-path must point at the vendor PKCS#11 library"
+                    "carvetrace.signing.pkcs11.config-path must point at the vendor PKCS#11 library"
                             + " (.so / .dll)");
         }
         if (alias == null || alias.isBlank()) {
             throw new IllegalStateException(
-                    "onde.signing.pkcs11.key-alias must name the CKA_LABEL of the private key"
+                    "carvetrace.signing.pkcs11.key-alias must name the CKA_LABEL of the private key"
                             + " on the token (typically created via `onde key gen --pkcs11`)");
         }
         if (pinEnv == null || pinEnv.isBlank()) {
             throw new IllegalStateException(
-                    "onde.signing.pkcs11.pin-env-var must name an env var holding the user PIN");
+                    "carvetrace.signing.pkcs11.pin-env-var must name an env var holding the user PIN");
         }
         String pin = System.getenv(pinEnv);
         if (pin == null || pin.isEmpty()) {
             throw new IllegalStateException(
-                    "onde.signing.pkcs11.pin-env-var=" + pinEnv + " is unset or empty");
+                    "carvetrace.signing.pkcs11.pin-env-var=" + pinEnv + " is unset or empty");
         }
         Path libraryPath = Path.of(configPath);
         int slot = 0; // SunPKCS11's default slot — overridable in v0.1.1 via a slot field
@@ -356,7 +356,7 @@ public class CarveAutoConfiguration {
     private static ProducerKeyMaterial loadSoftwareKey(Path keyPath) {
         if (keyPath == null) {
             throw new IllegalStateException(
-                    "onde.signing.type=software requires onde.signing.key-path");
+                    "carvetrace.signing.type=software requires carvetrace.signing.key-path");
         }
         try {
             String pem = Files.readString(keyPath, StandardCharsets.UTF_8);

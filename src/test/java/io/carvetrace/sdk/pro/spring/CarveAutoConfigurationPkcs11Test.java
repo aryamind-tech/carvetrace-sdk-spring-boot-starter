@@ -28,7 +28,7 @@ class CarveAutoConfigurationPkcs11Test {
                         null);
         assertThatThrownBy(() -> CarveAutoConfiguration.loadKeyMaterial(props))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("requires the onde.signing.pkcs11 block");
+                .hasMessageContaining("requires the carvetrace.signing.pkcs11 block");
     }
 
     @Test
