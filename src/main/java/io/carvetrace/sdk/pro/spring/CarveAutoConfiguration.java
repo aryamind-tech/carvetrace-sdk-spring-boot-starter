@@ -20,8 +20,8 @@ import io.carvetrace.sdk.pkcs11.Pkcs11Exception;
 import io.carvetrace.sdk.pro.persistence.internal.EmbeddedChainHeadStore;
 import io.carvetrace.sdk.pro.persistence.internal.EmbeddedConsumerCheckpointer;
 import io.carvetrace.sdk.pro.runtime.EventSink;
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -42,7 +42,7 @@ import org.springframework.context.annotation.Bean;
 /**
  * Spring Boot auto-configuration for the Onde annotation runtime (D47.4.1, prompt 09.11.0a).
  *
- * <p>Wires {@link OndeRuntime}, {@link OndeAnnotationRegistrar}, the
+ * <p>Wires {@link CarveRuntime}, {@link CarveAnnotationRegistrar}, the
  * {@link CarveBeanPostProcessor} that auto-discovers annotated beans, and (only when actuator
  * types are on the classpath) the {@link CarveMetricsActuatorEndpoint}. Every bean is
  * {@link ConditionalOnMissingBean} so applications can override any of them.
@@ -55,26 +55,26 @@ import org.springframework.context.annotation.Bean;
  * deprecated it.
  */
 @AutoConfiguration
-@ConditionalOnClass({SpringApplication.class, OndeRuntime.class})
+@ConditionalOnClass({SpringApplication.class, CarveRuntime.class})
 @EnableConfigurationProperties(CarveProperties.class)
 public class CarveAutoConfiguration {
 
     /**
-     * Build the central {@link OndeRuntime} bean. Customers who want to wire a custom
+     * Build the central {@link CarveRuntime} bean. Customers who want to wire a custom
      * {@link EventSink}, {@link ChainHeadStore}, etc. can either define their own
-     * {@code OndeRuntime} bean (overriding this entirely) or define the individual collaborator
+     * {@code CarveRuntime} bean (overriding this entirely) or define the individual collaborator
      * beans below.
      */
     @Bean
     @ConditionalOnMissingBean
-    public OndeRuntime ondeRuntime(
+    public CarveRuntime ondeRuntime(
             CarveProperties props,
             ChainHeadStore chainHeadStore,
             ConsumerCheckpointer consumerCheckpointer,
             EventSigner signer,
             EventSink sink,
             ProducerKeyMaterial keyMaterial) {
-        return OndeRuntime.builder()
+        return CarveRuntime.builder()
                 .chainHeadStore(chainHeadStore)
                 .consumerCheckpointer(consumerCheckpointer)
                 .signer(signer)
@@ -85,26 +85,26 @@ public class CarveAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public OndeAnnotationRegistrar ondeAnnotationRegistrar(OndeRuntime runtime) {
-        return new OndeAnnotationRegistrar(runtime);
+    public CarveAnnotationRegistrar ondeAnnotationRegistrar(CarveRuntime runtime) {
+        return new CarveAnnotationRegistrar(runtime);
     }
 
     @Bean
     @ConditionalOnMissingBean
     public CarveBeanPostProcessor ondeBeanPostProcessor(
-            OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
+            CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
         return new CarveBeanPostProcessor(runtime, registrar);
     }
 
     /**
      * D47.4c (F-16 closure, prompt 09.07.1.1 Phase 4) — Spring lifecycle participation that
-     * fires {@link OndeRuntime#shutdown()} on context shutdown. Combines {@code @PreDestroy} +
+     * fires {@link CarveRuntime#shutdown()} on context shutdown. Combines {@code @PreDestroy} +
      * {@code SmartLifecycle.stop()} so both production app shutdown AND
      * {@code @SpringBootTest}-driven context cleanup observe the suspend events.
      */
     @Bean
     @ConditionalOnMissingBean
-    public CarveRuntimeShutdownLifecycle ondeRuntimeShutdownLifecycle(OndeRuntime runtime) {
+    public CarveRuntimeShutdownLifecycle ondeRuntimeShutdownLifecycle(CarveRuntime runtime) {
         return new CarveRuntimeShutdownLifecycle(runtime);
     }
 
@@ -225,7 +225,7 @@ public class CarveAutoConfiguration {
     @ConditionalOnClass(name = "org.springframework.boot.actuate.endpoint.annotation.Endpoint")
     @ConditionalOnMissingBean
     public CarveMetricsActuatorEndpoint ondeMetricsEndpoint(
-            OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
+            CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
         return new CarveMetricsActuatorEndpoint(runtime, registrar);
     }
 
@@ -289,7 +289,7 @@ public class CarveAutoConfiguration {
      *       HSM
      *   <li>The token-resident {@link PublicKey} (read from the cert stored alongside the key by
      *       {@code onde key gen --pkcs11})
-     *   <li>The 32-byte SHA-256 fingerprint of the public key (the {@link OndeRuntime} primary
+     *   <li>The 32-byte SHA-256 fingerprint of the public key (the {@link CarveRuntime} primary
      *       identity)
      * </ul>
      */
@@ -405,7 +405,7 @@ public class CarveAutoConfiguration {
      * Bundle of producer key material returned by the configurable
      * {@link #ondeProducerKeyMaterial} bean. Carries the private key (for the signer), the
      * public key (callers may want it for trust-store wiring), and the 32-byte SHA-256
-     * fingerprint of the DER-encoded public key (the {@link OndeRuntime} primary identity).
+     * fingerprint of the DER-encoded public key (the {@link CarveRuntime} primary identity).
      */
     public record ProducerKeyMaterial(
             PrivateKey privateKey, PublicKey publicKey, byte[] fingerprint) {}

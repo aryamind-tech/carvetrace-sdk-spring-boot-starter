@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Test-only sink that captures every {@link CarveEvent} produced by an
- * {@link io.carvetrace.sdk.pro.runtime.OndeRuntime} so integration tests for
+ * {@link io.carvetrace.sdk.pro.runtime.CarveRuntime} so integration tests for
  * lifecycle event emission (D47.2 — {@code consumer.error},
  * {@code producer.registered}) can introspect the chain output without
  * depending on a real downstream Store node.

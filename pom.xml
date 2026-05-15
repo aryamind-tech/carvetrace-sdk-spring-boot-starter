@@ -20,11 +20,11 @@
     <name>Onde SDK Spring Boot Starter</name>
     <description>
         Spring Boot 3.x auto-configuration for the Onde annotation
-        runtime shipped in onde-sdk-java-pro. Wires OndeRuntime,
+        runtime shipped in onde-sdk-java-pro. Wires CarveRuntime,
         scans the application context for @CarveProducer / @CarveConsumer
-        / @OndeAggregationProducer beans, and (when actuator is on the
+        / @CarveAggregationProducer beans, and (when actuator is on the
         classpath) registers an /actuator/onde endpoint exposing
-        OndeMetrics. Proprietary commercial — see LICENSE.md.
+        CarveMetrics. Proprietary commercial — see LICENSE.md.
     </description>
     <url>https://onde.io</url>
     <inceptionYear>2026</inceptionYear>
@@ -111,7 +111,7 @@
             </exclusions>
         </dependency>
 
-        <!-- Onde proprietary runtime — supplies OndeRuntime, OndeAnnotationRegistrar -->
+        <!-- Onde proprietary runtime — supplies CarveRuntime, CarveAnnotationRegistrar -->
         <dependency>
             <groupId>io.carvetrace</groupId>
             <artifactId>carvetrace-sdk-java-pro</artifactId>

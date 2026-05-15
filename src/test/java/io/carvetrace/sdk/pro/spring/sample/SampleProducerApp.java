@@ -36,7 +36,7 @@ public class SampleProducerApp {
         @CarveProducer
         public void processPayment(byte[] requestBytes) {
             // Application logic — at v0.1.0 the producer-side runtime is invoked
-            // explicitly via OndeRuntime.invokeProducer(...) (per OndeAnnotationRegistrar
+            // explicitly via CarveRuntime.invokeProducer(...) (per CarveAnnotationRegistrar
             // javadoc); this method body is the hook for the dynamic-proxy wiring that
             // ships post-v0.1.0.
         }

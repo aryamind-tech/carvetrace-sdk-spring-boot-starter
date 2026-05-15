@@ -8,8 +8,8 @@ and document the choice in `EXECUTION_NOTES.md` at the new repo root."
 ## Substrate adaptations vs prompt assumptions
 
 The prompt's snippet for `OndeAutoConfiguration` calls
-`OndeRuntime.builder().signingKey(...)` with a single `signingKey`
-input. Reconnaissance showed `OndeRuntime.builder()` actually requires
+`CarveRuntime.builder().signingKey(...)` with a single `signingKey`
+input. Reconnaissance showed `CarveRuntime.builder()` actually requires
 SIX values: `chainHeadStore`, `consumerCheckpointer`, `signer` (an
 `io.carvetrace.sdk.EventSigner`), `producerKeyFingerprint` (32-byte SHA-256
 of the DER public key), `sink` (an `EventSink`), plus optional
@@ -30,9 +30,9 @@ of the DER public key), `sink` (an `EventSink`), plus optional
   client to onde-store; for v0.1.0 the user wires their own
   `EventSink` `@Bean` if they want non-trivial persistence.
 * `clock` defaults to a fresh `HybridLogicalClock` (matches what
-  `OndeRuntime` would do internally if omitted, but explicit here for
+  `CarveRuntime` would do internally if omitted, but explicit here for
   testability).
-* `metrics` defaults to a fresh `OndeMetrics` (same reasoning).
+* `metrics` defaults to a fresh `CarveMetrics` (same reasoning).
 
 ## Annotation surface vs prompt's sample-app snippet
 
@@ -58,18 +58,18 @@ sample uses `@CarveConsumer(from = "payments", ordering = Ordering.CHAIN)`
 (note: `from` is `String`, not `String[]`, contrary to the prompt's
 `from = {"payments"}` snippet).
 
-## `OndeMetricsActuatorEndpoint` — adapted to actual `OndeMetrics` API
+## `OndeMetricsActuatorEndpoint` — adapted to actual `CarveMetrics` API
 
 The prompt's snippet calls `runtime.metrics().producerCount()`,
 `eventsEmittedCount()`, `verificationFailureCount()`, etc. The actual
-`OndeMetrics` (in onde-sdk-java-pro) does NOT expose those aggregate
+`CarveMetrics` (in onde-sdk-java-pro) does NOT expose those aggregate
 accessors — it exposes `snapshotProducer(producerId)` /
 `snapshotConsumer(consumerId)` returning per-id stat records. The
 endpoint therefore returns the snapshot maps directly, plus aggregate
 rollups computed in-endpoint via the per-id snapshots reachable through
 the registrar's `registeredConsumerIds()`. There is no
 `verification_failures` field — verification is consumer-side and not
-tracked in `OndeMetrics` at v0.1.0; the field is omitted rather than
+tracked in `CarveMetrics` at v0.1.0; the field is omitted rather than
 fabricated.
 
 ## Test scope — ApplicationContextRunner skeletons

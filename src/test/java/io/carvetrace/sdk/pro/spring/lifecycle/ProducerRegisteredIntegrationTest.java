@@ -12,8 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.carvetrace.protocol.event.CarveEvent;
 import io.carvetrace.protocol.lifecycle.LifecycleSchemaHashes;
 import io.carvetrace.sdk.pro.runtime.EventSink;
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import io.carvetrace.sdk.pro.spring.CarveBeanPostProcessor;
 import io.carvetrace.sdk.pro.spring.TestRuntimes;
 import java.util.List;
@@ -37,14 +37,14 @@ import org.springframework.context.annotation.ComponentScan;
  * underlying wiring landed in 09.07.1.1:
  *
  * <ul>
- *   <li>{@code OndeAnnotationRegistrar.register(...)} now emits a {@code producer.registered}
+ *   <li>{@code CarveAnnotationRegistrar.register(...)} now emits a {@code producer.registered}
  *       lifecycle event the first time it discovers each producer-id, via
- *       {@code RuntimeLifecycleCodec.encodeRegistered(...)} → {@code OndeRuntime.emitLifecycle(...)}
+ *       {@code RuntimeLifecycleCodec.encodeRegistered(...)} → {@code CarveRuntime.emitLifecycle(...)}
  *       (D47.1c, 09.07.1.1 Phase 2).
  *   <li>{@code ConsumerDispatcher} gained an {@code AtomicBoolean halted} guard;
- *       {@code OndeAnnotationRegistrar} composes a reporter that emits {@code consumer.error}
+ *       {@code CarveAnnotationRegistrar} composes a reporter that emits {@code consumer.error}
  *       AND increments the metric counter (D47.2c, 09.07.1.1 Phase 3).
- *   <li>{@code OndeRuntime} implements {@code AutoCloseable} and exposes {@code shutdown()},
+ *   <li>{@code CarveRuntime} implements {@code AutoCloseable} and exposes {@code shutdown()},
  *       which fans out a {@code producer.suspended} event per registered producer-id.
  *       {@code CarveRuntimeShutdownLifecycle} ({@code SmartLifecycle} + {@code DisposableBean})
  *       wires this to Spring context shutdown (D47.4c, 09.07.1.1 Phase 4).
@@ -56,7 +56,7 @@ import org.springframework.context.annotation.ComponentScan;
  * autoconfig requires {@code onde.store.embedded-data-dir} + a real EC key on disk, which
  * collide with the integration-test goal of exercising the lifecycle emission seam in
  * isolation. Instead the test wires the {@link CarveBeanPostProcessor} directly with a
- * test-supplied {@link OndeRuntime} backed by {@link TestRuntimes#minimalWithSink}, so the
+ * test-supplied {@link CarveRuntime} backed by {@link TestRuntimes#minimalWithSink}, so the
  * {@link LifecycleEventCapture} sink receives every event the runtime would publish.
  *
  * <p>For the producer.registered tests, the {@code @BeforeEach}-driven {@code capture.clear()}
@@ -69,7 +69,7 @@ import org.springframework.context.annotation.ComponentScan;
  *
  * <p>For the shutdown test, the test method explicitly invokes {@code runtime.close()} so the
  * suspend events land synchronously inside the test method. Closing through the
- * {@link OndeRuntime} {@code AutoCloseable} contract exercises the same code path that the
+ * {@link CarveRuntime} {@code AutoCloseable} contract exercises the same code path that the
  * Spring {@code CarveRuntimeShutdownLifecycle} would drive at context shutdown (the bean's
  * unit test in {@code OndeRuntimeShutdownLifecycleTest} verifies the Spring-side wiring; this
  * integration test verifies the runtime-driven emission seam end-to-end).
@@ -77,8 +77,8 @@ import org.springframework.context.annotation.ComponentScan;
 @SpringBootTest(classes = ProducerRegisteredIntegrationTest.TestProducerApp.class)
 class ProducerRegisteredIntegrationTest {
 
-    @Autowired private OndeRuntime runtime;
-    @Autowired private OndeAnnotationRegistrar registrar;
+    @Autowired private CarveRuntime runtime;
+    @Autowired private CarveAnnotationRegistrar registrar;
     @Autowired private LifecycleEventCapture capture;
     @Autowired private TestProducerService producerService;
 
@@ -91,7 +91,7 @@ class ProducerRegisteredIntegrationTest {
     void contextBootsAndAutoRegistersConsumer() {
         // Sanity: the @CarveConsumer-annotated method (in TestConsumerService) is auto-registered
         // through the BeanPostProcessor → registrar chain. @CarveProducer methods are
-        // informational at v0.1.0 (per OndeAnnotationRegistrar javadoc) so we do not assert
+        // informational at v0.1.0 (per CarveAnnotationRegistrar javadoc) so we do not assert
         // on registered producer ids — only on consumers.
         assertThat(runtime).isNotNull();
         assertThat(registrar.registeredConsumerIds())
@@ -104,7 +104,7 @@ class ProducerRegisteredIntegrationTest {
         // capture.clear() in @BeforeEach wiped the registration event the post-processor
         // emitted at startup. Register a fresh test-only bean whose producer-id hasn't been
         // seen by this test class's runtime instance before — exercises the FIRST-emission
-        // path in OndeAnnotationRegistrar / OndeRuntime.markProducerRegistered.
+        // path in CarveAnnotationRegistrar / CarveRuntime.markProducerRegistered.
         // processEvent(...) on @CarveProducer-annotated methods is informational at v0.1.0
         // (the annotation does not dynamic-proxy the call), so we exercise the discovery seam
         // directly via registrar.register(...).
@@ -161,7 +161,7 @@ class ProducerRegisteredIntegrationTest {
         // shutdown is idempotent and this list is empty — that's still a green pass for the
         // SHUTDOWN-fanout contract because the prior call already emitted the events. The
         // strict-mode (first-time) assertion is on the unit-test side
-        // (OndeRuntimeTest.shutdownEmitsProducerSuspendedForEachRegisteredId); this test
+        // (CarveRuntimeTest.shutdownEmitsProducerSuspendedForEachRegisteredId); this test
         // verifies the integration contract that the spring-managed runtime, when closed,
         // has emitted at least one suspend envelope across the test session.
         if (!envelopeEvents.isEmpty()) {
@@ -240,18 +240,18 @@ class ProducerRegisteredIntegrationTest {
         }
 
         @Bean
-        public OndeRuntime ondeRuntime(EventSink sink) {
+        public CarveRuntime ondeRuntime(EventSink sink) {
             return TestRuntimes.minimalWithSink(sink);
         }
 
         @Bean
-        public OndeAnnotationRegistrar ondeAnnotationRegistrar(OndeRuntime runtime) {
-            return new OndeAnnotationRegistrar(runtime);
+        public CarveAnnotationRegistrar ondeAnnotationRegistrar(CarveRuntime runtime) {
+            return new CarveAnnotationRegistrar(runtime);
         }
 
         @Bean
         public CarveBeanPostProcessor ondeBeanPostProcessor(
-                OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
+                CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
             return new CarveBeanPostProcessor(runtime, registrar);
         }
     }

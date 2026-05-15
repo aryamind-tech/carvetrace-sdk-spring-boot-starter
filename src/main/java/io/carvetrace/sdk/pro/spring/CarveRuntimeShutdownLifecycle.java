@@ -10,13 +10,13 @@
  */
 package io.carvetrace.sdk.pro.spring;
 
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import java.util.Objects;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.context.SmartLifecycle;
 
 /**
- * Spring lifecycle participation for {@link OndeRuntime#shutdown()} (D47.4c, F-16 closure,
+ * Spring lifecycle participation for {@link CarveRuntime#shutdown()} (D47.4c, F-16 closure,
  * prompt 09.07.1.1 Phase 4). Wired from {@link CarveAutoConfiguration} as a singleton bean.
  *
  * <p>The shutdown happens via TWO complementary mechanisms:
@@ -31,7 +31,7 @@ import org.springframework.context.SmartLifecycle;
  *       possible for explicitly-managed contexts).
  * </ul>
  *
- * <p>Both mechanisms guard via {@link OndeRuntime#shutdown()}'s internal {@code AtomicBoolean} so
+ * <p>Both mechanisms guard via {@link CarveRuntime#shutdown()}'s internal {@code AtomicBoolean} so
  * a double-fire (stop + destroy both invoked) is a no-op on the second call; the runtime emits
  * exactly one {@code producer.suspended} per registered producer-id regardless of which Spring
  * lifecycle hook drives it.
@@ -50,10 +50,10 @@ import org.springframework.context.SmartLifecycle;
  */
 public class CarveRuntimeShutdownLifecycle implements SmartLifecycle, DisposableBean {
 
-    private final OndeRuntime runtime;
+    private final CarveRuntime runtime;
     private volatile boolean running = false;
 
-    public CarveRuntimeShutdownLifecycle(OndeRuntime runtime) {
+    public CarveRuntimeShutdownLifecycle(CarveRuntime runtime) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
     }
 
@@ -74,7 +74,7 @@ public class CarveRuntimeShutdownLifecycle implements SmartLifecycle, Disposable
             runtime.shutdown();
         } catch (Exception e) {
             throw new RuntimeException(
-                    "OndeRuntime.shutdown() failed during SmartLifecycle.stop()", e);
+                    "CarveRuntime.shutdown() failed during SmartLifecycle.stop()", e);
         }
     }
 

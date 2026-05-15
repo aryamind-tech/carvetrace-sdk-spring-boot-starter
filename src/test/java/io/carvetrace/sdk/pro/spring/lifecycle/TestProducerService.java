@@ -21,10 +21,10 @@ import org.springframework.stereotype.Component;
  * <p>The producer surface in {@code onde-sdk-java-core} is a marker at v0.1.0 (no
  * {@code log} element exists yet, per its javadoc), so {@link #processEvent(String)}
  * simulates "first invocation" through a plain method call. Real producer emission goes
- * through {@code OndeRuntime.invokeProducer(...)} directly; the registrar's role is
+ * through {@code CarveRuntime.invokeProducer(...)} directly; the registrar's role is
  * annotation discovery, not dynamic-proxy interception.
  *
- * <p>The consumer method is required so {@code OndeAnnotationRegistrar.registeredConsumerIds()}
+ * <p>The consumer method is required so {@code CarveAnnotationRegistrar.registeredConsumerIds()}
  * is non-empty after the post-processor runs — used as the smoke-test in the integration
  * test's {@code contextBootsAndAutoRegistersConsumer} case.
  */

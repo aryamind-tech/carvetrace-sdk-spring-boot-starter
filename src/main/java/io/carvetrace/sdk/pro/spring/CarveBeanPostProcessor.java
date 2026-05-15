@@ -10,11 +10,11 @@
  */
 package io.carvetrace.sdk.pro.spring;
 
-import io.carvetrace.sdk.annotations.OndeAggregationProducer;
+import io.carvetrace.sdk.annotations.CarveAggregationProducer;
 import io.carvetrace.sdk.annotations.CarveConsumer;
 import io.carvetrace.sdk.annotations.CarveProducer;
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import java.lang.reflect.Method;
 import java.util.Objects;
 import org.springframework.aop.support.AopUtils;
@@ -23,7 +23,7 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 
 /**
  * Spring {@link BeanPostProcessor} that auto-registers Onde-annotated beans through the existing
- * {@link OndeAnnotationRegistrar}. Created by {@link CarveAutoConfiguration} (D47.4.1, prompt
+ * {@link CarveAnnotationRegistrar}. Created by {@link CarveAutoConfiguration} (D47.4.1, prompt
  * 09.11.0a).
  *
  * <p>For every Spring bean post-construction, the processor:
@@ -32,8 +32,8 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
  *   <li>Resolves the bean's actual target class via {@link AopUtils#getTargetClass(Object)} so
  *       AOP-proxied beans (e.g., {@code @Transactional}-wrapped) are correctly inspected.
  *   <li>Walks declared methods looking for {@link CarveProducer}, {@link CarveConsumer}, or
- *       {@link OndeAggregationProducer}.
- *   <li>If any are present, hands the bean to {@link OndeAnnotationRegistrar#register(Object)},
+ *       {@link CarveAggregationProducer}.
+ *   <li>If any are present, hands the bean to {@link CarveAnnotationRegistrar#register(Object)},
  *       which delegates to the same {@code ReflectiveAnnotationScanner} the non-Spring path
  *       uses — keeping the Spring-vs-direct cross-path identity.
  * </ol>
@@ -43,10 +43,10 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
  */
 public class CarveBeanPostProcessor implements BeanPostProcessor {
 
-    private final OndeRuntime runtime;
-    private final OndeAnnotationRegistrar registrar;
+    private final CarveRuntime runtime;
+    private final CarveAnnotationRegistrar registrar;
 
-    public CarveBeanPostProcessor(OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
+    public CarveBeanPostProcessor(CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.registrar = Objects.requireNonNull(registrar, "registrar");
     }
@@ -62,12 +62,12 @@ public class CarveBeanPostProcessor implements BeanPostProcessor {
     }
 
     /** Visible for test introspection. */
-    public OndeRuntime runtime() {
+    public CarveRuntime runtime() {
         return runtime;
     }
 
     /** Visible for test introspection. */
-    public OndeAnnotationRegistrar registrar() {
+    public CarveAnnotationRegistrar registrar() {
         return registrar;
     }
 
@@ -75,7 +75,7 @@ public class CarveBeanPostProcessor implements BeanPostProcessor {
         for (Method method : clazz.getDeclaredMethods()) {
             if (method.isAnnotationPresent(CarveProducer.class)
                     || method.isAnnotationPresent(CarveConsumer.class)
-                    || method.isAnnotationPresent(OndeAggregationProducer.class)) {
+                    || method.isAnnotationPresent(CarveAggregationProducer.class)) {
                 return true;
             }
         }

@@ -12,7 +12,7 @@ import io.carvetrace.sdk.EventSigner;
 import io.carvetrace.sdk.persistence.ChainHead;
 import io.carvetrace.sdk.persistence.ChainHeadStore;
 import io.carvetrace.sdk.persistence.ConsumerCheckpointer;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.spec.ECGenParameterSpec;
@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * In-memory {@link OndeRuntime} helpers for the starter's structural tests.
+ * In-memory {@link CarveRuntime} helpers for the starter's structural tests.
  *
  * <p>The full byte-identity proof between the annotation runtime and the direct API ships in
  * {@code onde-sdk-java-pro}'s {@code AnnotationVsDirectApiByteIdentityTest}; these helpers
@@ -32,7 +32,7 @@ public final class TestRuntimes {
 
     private TestRuntimes() {}
 
-    public static OndeRuntime minimal() {
+    public static CarveRuntime minimal() {
         return minimalWithSink(event -> {});
     }
 
@@ -41,13 +41,13 @@ public final class TestRuntimes {
      * so the lifecycle integration tests (F-14 closure, prompt 09.07.1) can plug in a
      * {@code LifecycleEventCapture} in place of the no-op sink.
      */
-    public static OndeRuntime minimalWithSink(io.carvetrace.sdk.pro.runtime.EventSink sink) {
+    public static CarveRuntime minimalWithSink(io.carvetrace.sdk.pro.runtime.EventSink sink) {
         try {
             KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
             g.initialize(new ECGenParameterSpec("secp256r1"));
             KeyPair kp = g.generateKeyPair();
             byte[] fp = KeyFingerprint.fingerprint(kp.getPublic());
-            return OndeRuntime.builder()
+            return CarveRuntime.builder()
                     .chainHeadStore(new InMemoryChainHeadStore())
                     .consumerCheckpointer(new InMemoryConsumerCheckpointer())
                     .signer(new EventSigner(kp.getPrivate()))

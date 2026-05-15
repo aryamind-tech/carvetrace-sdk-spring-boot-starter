@@ -9,8 +9,8 @@ package io.carvetrace.sdk.pro.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import io.carvetrace.sdk.pro.spring.sample.SampleProducerApp;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -48,8 +48,8 @@ import org.springframework.context.annotation.Import;
         classes = {SampleProducerApp.class, OndeIntegrationTest.RuntimeOverrideConfig.class})
 class OndeIntegrationTest {
 
-    @Autowired private OndeRuntime ondeRuntime;
-    @Autowired private OndeAnnotationRegistrar registrar;
+    @Autowired private CarveRuntime ondeRuntime;
+    @Autowired private CarveAnnotationRegistrar registrar;
 
     @Test
     void contextBootsAndAutoRegistersConsumer() {
@@ -59,7 +59,7 @@ class OndeIntegrationTest {
     }
 
     /**
-     * Override the autoconfig's default OndeRuntime with an in-memory fixture so the test
+     * Override the autoconfig's default CarveRuntime with an in-memory fixture so the test
      * doesn't try to load a real EC key from disk. The bean-post-processor wiring under test
      * is independent of how the runtime was built.
      */
@@ -67,7 +67,7 @@ class OndeIntegrationTest {
     @Import(SampleProducerApp.class)
     static class RuntimeOverrideConfig {
         @Bean
-        public OndeRuntime ondeRuntime() {
+        public CarveRuntime ondeRuntime() {
             return TestRuntimes.minimal();
         }
     }

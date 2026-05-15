@@ -10,8 +10,8 @@ package io.carvetrace.sdk.pro.spring;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carvetrace.sdk.pro.runtime.EventSink;
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.actuate.autoconfigure.endpoint.EndpointAutoConfiguration;
 import org.springframework.boot.actuate.autoconfigure.endpoint.web.WebEndpointAutoConfiguration;
@@ -61,11 +61,11 @@ class OndeAutoConfigurationTest {
                 .withUserConfiguration(CustomRuntimeConfig.class)
                 .run(
                         context -> {
-                            assertThat(context).hasSingleBean(OndeRuntime.class);
-                            assertThat(context).hasSingleBean(OndeAnnotationRegistrar.class);
+                            assertThat(context).hasSingleBean(CarveRuntime.class);
+                            assertThat(context).hasSingleBean(CarveAnnotationRegistrar.class);
                             assertThat(context).hasSingleBean(CarveBeanPostProcessor.class);
                             // The user-supplied runtime is what got picked up.
-                            OndeRuntime rt = context.getBean(OndeRuntime.class);
+                            CarveRuntime rt = context.getBean(CarveRuntime.class);
                             assertThat(rt)
                                     .isSameAs(
                                             context.getBean(CustomRuntimeConfig.class)
@@ -83,7 +83,7 @@ class OndeAutoConfigurationTest {
                 .run(
                         context -> {
                             // Auto-config still loads (other beans present).
-                            assertThat(context).hasSingleBean(OndeRuntime.class);
+                            assertThat(context).hasSingleBean(CarveRuntime.class);
                             // But the actuator endpoint is filtered out.
                             assertThat(context)
                                     .doesNotHaveBean(CarveMetricsActuatorEndpoint.class);
@@ -122,21 +122,21 @@ class OndeAutoConfigurationTest {
     }
 
     /**
-     * Provides a stand-in {@link OndeRuntime} so the auto-config doesn't try to load a real
+     * Provides a stand-in {@link CarveRuntime} so the auto-config doesn't try to load a real
      * EC key from disk during these structural tests. The real key-loading path is exercised
      * by the integration test once a fixture key is available.
      */
     @Configuration
     static class CustomRuntimeConfig {
 
-        private final OndeRuntime stub = TestRuntimes.minimal();
+        private final CarveRuntime stub = TestRuntimes.minimal();
 
         @Bean
-        OndeRuntime ondeRuntime() {
+        CarveRuntime ondeRuntime() {
             return stub;
         }
 
-        OndeRuntime injected() {
+        CarveRuntime injected() {
             return stub;
         }
 

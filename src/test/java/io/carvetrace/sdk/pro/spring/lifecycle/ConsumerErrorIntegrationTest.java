@@ -15,8 +15,8 @@ import io.carvetrace.sdk.annotations.CarveConsumer;
 import io.carvetrace.sdk.annotations.Ordering;
 import io.carvetrace.sdk.pro.consumer.ConsumerDispatcher;
 import io.carvetrace.sdk.pro.runtime.EventSink;
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import io.carvetrace.sdk.pro.spring.CarveBeanPostProcessor;
 import io.carvetrace.sdk.pro.spring.TestRuntimes;
 import java.util.List;
@@ -41,9 +41,9 @@ import org.springframework.stereotype.Component;
  * wiring landed in 09.07.1.1 Phase 3 (D47.2c):
  *
  * <ul>
- *   <li>{@code OndeAnnotationRegistrar.registerConsumer(...)} now composes a reporter that
- *       fires both {@code OndeMetrics.recordConsumerError(...)} AND
- *       {@code OndeRuntime.emitLifecycle(LifecycleSchemaHashes.CONSUMER_ERROR,
+ *   <li>{@code CarveAnnotationRegistrar.registerConsumer(...)} now composes a reporter that
+ *       fires both {@code CarveMetrics.recordConsumerError(...)} AND
+ *       {@code CarveRuntime.emitLifecycle(LifecycleSchemaHashes.CONSUMER_ERROR,
  *       RuntimeLifecycleCodec.encodeError(...))}.
  *   <li>{@code ConsumerDispatcher} gained an {@code AtomicBoolean halted} guard;
  *       {@code onEvent(...)} returns immediately when halted, and {@code deliverGuarded}
@@ -54,8 +54,8 @@ import org.springframework.stereotype.Component;
 @SpringBootTest(classes = ConsumerErrorIntegrationTest.TestConsumerApp.class)
 class ConsumerErrorIntegrationTest {
 
-    @Autowired private OndeRuntime runtime;
-    @Autowired private OndeAnnotationRegistrar registrar;
+    @Autowired private CarveRuntime runtime;
+    @Autowired private CarveAnnotationRegistrar registrar;
     @Autowired private LifecycleEventCapture capture;
     @Autowired private FailingConsumerService consumer;
     @Autowired private TestEventEmitter emitter;
@@ -66,7 +66,7 @@ class ConsumerErrorIntegrationTest {
         consumer.reset();
         // D47.2c — dispatcher halt is one-way. To isolate failure-path tests across method
         // ordering we re-register the consumer bean which replaces the dispatcher entry in
-        // OndeAnnotationRegistrar.consumerDispatchers with a fresh halted=false instance.
+        // CarveAnnotationRegistrar.consumerDispatchers with a fresh halted=false instance.
         registrar.register(consumer);
     }
 
@@ -81,7 +81,7 @@ class ConsumerErrorIntegrationTest {
     @Test
     void metricsRecordConsumerErrorWhenHandlerThrows() {
         // PASSING test — exercises the only end-to-end behaviour that v0.1.0 actually wires:
-        // the error reporter increments the OndeMetrics counter when the handler throws.
+        // the error reporter increments the CarveMetrics counter when the handler throws.
         // This is the regression-guard for the metric path while F-16 (lifecycle-event
         // emission) remains pending.
         long errorsBefore =
@@ -98,7 +98,7 @@ class ConsumerErrorIntegrationTest {
         long errorsAfter =
                 runtime.metrics().snapshotConsumer("FailingConsumerService.process").errors();
         assertThat(errorsAfter - errorsBefore)
-                .as("OndeMetrics.recordConsumerError should fire exactly once on a single throw")
+                .as("CarveMetrics.recordConsumerError should fire exactly once on a single throw")
                 .isEqualTo(1L);
         assertThat(consumer.invocationCount())
                 .as("the consumer's body must execute (and throw) before the error reporter fires")
@@ -167,23 +167,23 @@ class ConsumerErrorIntegrationTest {
         }
 
         @Bean
-        public OndeRuntime ondeRuntime(EventSink sink) {
+        public CarveRuntime ondeRuntime(EventSink sink) {
             return TestRuntimes.minimalWithSink(sink);
         }
 
         @Bean
-        public OndeAnnotationRegistrar ondeAnnotationRegistrar(OndeRuntime runtime) {
-            return new OndeAnnotationRegistrar(runtime);
+        public CarveAnnotationRegistrar ondeAnnotationRegistrar(CarveRuntime runtime) {
+            return new CarveAnnotationRegistrar(runtime);
         }
 
         @Bean
         public CarveBeanPostProcessor ondeBeanPostProcessor(
-                OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
+                CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
             return new CarveBeanPostProcessor(runtime, registrar);
         }
 
         @Bean
-        public TestEventEmitter testEventEmitter(OndeAnnotationRegistrar registrar) {
+        public TestEventEmitter testEventEmitter(CarveAnnotationRegistrar registrar) {
             return new TestEventEmitter(registrar);
         }
     }
@@ -227,9 +227,9 @@ class ConsumerErrorIntegrationTest {
      */
     public static class TestEventEmitter {
 
-        private final OndeAnnotationRegistrar registrar;
+        private final CarveAnnotationRegistrar registrar;
 
-        public TestEventEmitter(OndeAnnotationRegistrar registrar) {
+        public TestEventEmitter(CarveAnnotationRegistrar registrar) {
             this.registrar = registrar;
         }
 

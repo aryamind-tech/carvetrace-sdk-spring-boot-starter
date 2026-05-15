@@ -9,8 +9,8 @@ package io.carvetrace.sdk.pro.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -26,8 +26,8 @@ class OndeMetricsActuatorEndpointTest {
 
     @Test
     void emptyRuntimeProducesZeroAggregates() {
-        OndeRuntime rt = TestRuntimes.minimal();
-        OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
+        CarveRuntime rt = TestRuntimes.minimal();
+        CarveAnnotationRegistrar registrar = new CarveAnnotationRegistrar(rt);
         CarveMetricsActuatorEndpoint ep = new CarveMetricsActuatorEndpoint(rt, registrar);
 
         Map<String, Object> snap = ep.metrics();
@@ -42,8 +42,8 @@ class OndeMetricsActuatorEndpointTest {
 
     @Test
     void invocationsAreReflectedInAggregate() {
-        OndeRuntime rt = TestRuntimes.minimal();
-        OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
+        CarveRuntime rt = TestRuntimes.minimal();
+        CarveAnnotationRegistrar registrar = new CarveAnnotationRegistrar(rt);
         CarveMetricsActuatorEndpoint ep = new CarveMetricsActuatorEndpoint(rt, registrar);
 
         // Drive the metrics directly — the registrar -> dispatcher -> metrics path is

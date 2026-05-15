@@ -10,12 +10,12 @@ package io.carvetrace.sdk.pro.spring;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.carvetrace.protocol.event.CarveEvent;
-import io.carvetrace.sdk.annotations.OndeAggregationProducer;
+import io.carvetrace.sdk.annotations.CarveAggregationProducer;
 import io.carvetrace.sdk.annotations.CarveConsumer;
 import io.carvetrace.sdk.annotations.CarveProducer;
 import io.carvetrace.sdk.annotations.Ordering;
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.framework.ProxyFactory;
 
@@ -33,22 +33,22 @@ class OndeBeanPostProcessorTest {
 
     @Test
     void producerAnnotatedBeanIsRegistered() {
-        OndeRuntime rt = TestRuntimes.minimal();
-        OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
+        CarveRuntime rt = TestRuntimes.minimal();
+        CarveAnnotationRegistrar registrar = new CarveAnnotationRegistrar(rt);
         CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
         ProducerBean bean = new ProducerBean();
 
         Object out = pp.postProcessAfterInitialization(bean, "producerBean");
 
         assertThat(out).isSameAs(bean);
-        // Producer registration is informational at v0.1.0 (per OndeAnnotationRegistrar
+        // Producer registration is informational at v0.1.0 (per CarveAnnotationRegistrar
         // javadoc), so we just verify no exception and the bean is returned unchanged.
     }
 
     @Test
     void consumerAnnotatedBeanIsRegistered() {
-        OndeRuntime rt = TestRuntimes.minimal();
-        OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
+        CarveRuntime rt = TestRuntimes.minimal();
+        CarveAnnotationRegistrar registrar = new CarveAnnotationRegistrar(rt);
         CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
         ConsumerBean bean = new ConsumerBean();
 
@@ -60,12 +60,12 @@ class OndeBeanPostProcessorTest {
 
     @Test
     void aggregationAnnotatedBeanIsAcceptedWithoutError() {
-        OndeRuntime rt = TestRuntimes.minimal();
-        OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
+        CarveRuntime rt = TestRuntimes.minimal();
+        CarveAnnotationRegistrar registrar = new CarveAnnotationRegistrar(rt);
         CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
         AggregationBean bean = new AggregationBean();
 
-        // OndeAnnotationRegistrar deliberately skips aggregation methods — the assertion
+        // CarveAnnotationRegistrar deliberately skips aggregation methods — the assertion
         // is that the post-processor does not throw on a bean carrying only this kind.
         Object out = pp.postProcessAfterInitialization(bean, "aggregationBean");
         assertThat(out).isSameAs(bean);
@@ -73,8 +73,8 @@ class OndeBeanPostProcessorTest {
 
     @Test
     void beanWithoutOndeAnnotationsIsLeftAlone() {
-        OndeRuntime rt = TestRuntimes.minimal();
-        OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
+        CarveRuntime rt = TestRuntimes.minimal();
+        CarveAnnotationRegistrar registrar = new CarveAnnotationRegistrar(rt);
         CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
         PlainBean bean = new PlainBean();
 
@@ -85,15 +85,15 @@ class OndeBeanPostProcessorTest {
     }
 
     @org.junit.jupiter.api.Disabled(
-            "Pre-existing baseline failure: OndeAnnotationRegistrar.register(Object) scans"
+            "Pre-existing baseline failure: CarveAnnotationRegistrar.register(Object) scans"
                     + " bean.getClass() rather than the AOP target class. Spring AOP isn't an"
                     + " SDK dependency by design (license boundary), so the fix needs a"
                     + " register-with-target-class overload in onde-sdk-java-pro. Tracked as"
                     + " LAUNCH-FOLLOWUP — see findings.md.")
     @Test
     void aopProxiedBeanIsUnwrappedToTargetClass() {
-        OndeRuntime rt = TestRuntimes.minimal();
-        OndeAnnotationRegistrar registrar = new OndeAnnotationRegistrar(rt);
+        CarveRuntime rt = TestRuntimes.minimal();
+        CarveAnnotationRegistrar registrar = new CarveAnnotationRegistrar(rt);
         CarveBeanPostProcessor pp = new CarveBeanPostProcessor(rt, registrar);
 
         ConsumerBean target = new ConsumerBean();
@@ -118,7 +118,7 @@ class OndeBeanPostProcessorTest {
     }
 
     static class AggregationBean {
-        @OndeAggregationProducer(
+        @CarveAggregationProducer(
                 inputs = {"a", "b"},
                 output = "c",
                 correlationKey = "id")

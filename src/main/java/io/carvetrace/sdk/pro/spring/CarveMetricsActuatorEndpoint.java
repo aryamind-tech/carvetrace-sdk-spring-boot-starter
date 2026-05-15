@@ -10,10 +10,10 @@
  */
 package io.carvetrace.sdk.pro.spring;
 
-import io.carvetrace.sdk.pro.runtime.OndeAnnotationRegistrar;
-import io.carvetrace.sdk.pro.runtime.OndeMetrics;
-import io.carvetrace.sdk.pro.runtime.OndeMetrics.ConsumerStats;
-import io.carvetrace.sdk.pro.runtime.OndeRuntime;
+import io.carvetrace.sdk.pro.runtime.CarveAnnotationRegistrar;
+import io.carvetrace.sdk.pro.runtime.CarveMetrics;
+import io.carvetrace.sdk.pro.runtime.CarveMetrics.ConsumerStats;
+import io.carvetrace.sdk.pro.runtime.CarveRuntime;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -22,7 +22,7 @@ import org.springframework.boot.actuate.endpoint.annotation.Endpoint;
 import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
 
 /**
- * Spring Boot Actuator endpoint exposing {@link OndeMetrics} snapshots (D47.4.1, prompt
+ * Spring Boot Actuator endpoint exposing {@link CarveMetrics} snapshots (D47.4.1, prompt
  * 09.11.0a). Registered by {@link CarveAutoConfiguration} only when actuator types are on the
  * classpath.
  *
@@ -40,24 +40,24 @@ import org.springframework.boot.actuate.endpoint.annotation.ReadOperation;
  * {@link ConsumerStats} (invocations + errors). Aggregate counts roll up the per-id snapshots.
  *
  * <p><b>Adapted from prompt template.</b> The prompt sketch assumed top-level accessors like
- * {@code OndeMetrics.eventsEmittedCount()} which do not exist on the v0.1.0 surface; the actual
- * {@code OndeMetrics} only exposes per-id snapshot accessors. The endpoint therefore aggregates
+ * {@code CarveMetrics.eventsEmittedCount()} which do not exist on the v0.1.0 surface; the actual
+ * {@code CarveMetrics} only exposes per-id snapshot accessors. The endpoint therefore aggregates
  * across the registrar's known consumer ids.
  */
 @Endpoint(id = "onde")
 public class CarveMetricsActuatorEndpoint {
 
-    private final OndeRuntime runtime;
-    private final OndeAnnotationRegistrar registrar;
+    private final CarveRuntime runtime;
+    private final CarveAnnotationRegistrar registrar;
 
-    public CarveMetricsActuatorEndpoint(OndeRuntime runtime, OndeAnnotationRegistrar registrar) {
+    public CarveMetricsActuatorEndpoint(CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.registrar = Objects.requireNonNull(registrar, "registrar");
     }
 
     @ReadOperation
     public Map<String, Object> metrics() {
-        OndeMetrics m = runtime.metrics();
+        CarveMetrics m = runtime.metrics();
         Set<String> consumerIds = registrar.registeredConsumerIds();
 
         long totalConsumerInvocations = 0L;
