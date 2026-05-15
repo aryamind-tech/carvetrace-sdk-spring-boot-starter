@@ -98,6 +98,19 @@
             <version>${onde-sdk-core.version}</version>
         </dependency>
 
+        <!-- carvetrace-verify supplies the v0.1.1 TSA RFC 3161 client + anchor service -->
+        <dependency>
+            <groupId>ma.aryamind.carvetrace</groupId>
+            <artifactId>carvetrace-verify</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>io.onde</groupId>
+                    <artifactId>store-server</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
         <!-- Onde proprietary runtime — supplies OndeRuntime, OndeAnnotationRegistrar -->
         <dependency>
             <groupId>io.carvetrace</groupId>
