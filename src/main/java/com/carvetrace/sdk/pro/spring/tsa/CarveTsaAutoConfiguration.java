@@ -6,21 +6,32 @@ package com.carvetrace.sdk.pro.spring.tsa;
 
 import com.carvetrace.verify.tsa.TsaAnchorService;
 import com.carvetrace.verify.tsa.TsaClient;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Lazy;
 
@@ -67,19 +78,79 @@ public class CarveTsaAutoConfiguration {
 
     @Bean
     public TsaAnchorScheduler carveTraceTsaAnchorScheduler(
-            TsaAnchorService service, CarveTsaProperties props) {
-        return new TsaAnchorScheduler(service, props.anchorInterval());
+            TsaAnchorService service,
+            CarveTsaProperties props,
+            ObjectProvider<MeterRegistry> meterRegistry,
+            ApplicationEventPublisher events,
+            ObjectProvider<ConfigurableApplicationContext> appContext) {
+        return new TsaAnchorScheduler(
+                service,
+                props,
+                meterRegistry.getIfAvailable(SimpleMeterRegistry::new),
+                events,
+                appContext.getIfAvailable());
     }
 
-    /** Owns the ScheduledExecutorService and bridges it to TsaAnchorService.anchor(). */
+    /**
+     * Owns the ScheduledExecutorService and bridges it to TsaAnchorService.anchor().
+     *
+     * <p>v0.2.9 — tracks consecutive failures and gap since last success ; on threshold cross,
+     * publishes a {@link TsaAnchorEscalationEvent} and optionally closes the application context
+     * per {@link CarveTsaProperties.OnEscalation}.
+     */
     public static class TsaAnchorScheduler implements InitializingBean, DisposableBean {
         private final TsaAnchorService service;
-        private final java.time.Duration interval;
+        private final CarveTsaProperties props;
+        private final ApplicationEventPublisher events;
+        private final ConfigurableApplicationContext appContext;
+        private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
+        private final AtomicReference<Instant> lastSuccessfulAnchorAt = new AtomicReference<>();
+        private final Counter escalationConsecutiveCounter;
+        private final Counter escalationStalenessCounter;
         private ScheduledExecutorService exec;
 
         public TsaAnchorScheduler(TsaAnchorService service, java.time.Duration interval) {
+            this(
+                    service,
+                    new CarveTsaProperties(true, interval, null, java.util.List.of(), null),
+                    new SimpleMeterRegistry(),
+                    null,
+                    null);
+        }
+
+        public TsaAnchorScheduler(
+                TsaAnchorService service,
+                CarveTsaProperties props,
+                MeterRegistry meterRegistry,
+                ApplicationEventPublisher events,
+                ConfigurableApplicationContext appContext) {
             this.service = service;
-            this.interval = interval;
+            this.props = props;
+            this.events = events;
+            this.appContext = appContext;
+            this.escalationConsecutiveCounter =
+                    Counter.builder("carvetrace_tsa_anchor_escalation_total")
+                            .tag("reason", "consecutive_failures")
+                            .register(meterRegistry);
+            this.escalationStalenessCounter =
+                    Counter.builder("carvetrace_tsa_anchor_escalation_total")
+                            .tag("reason", "staleness")
+                            .register(meterRegistry);
+            Gauge.builder(
+                            "carvetrace_tsa_anchor_consecutive_failures",
+                            consecutiveFailures,
+                            AtomicInteger::doubleValue)
+                    .register(meterRegistry);
+            Gauge.builder(
+                            "carvetrace_tsa_anchor_gap_seconds",
+                            this,
+                            self -> {
+                                Instant last = self.lastSuccessfulAnchorAt.get();
+                                return last == null
+                                        ? Double.POSITIVE_INFINITY
+                                        : Duration.between(last, Instant.now()).toMillis() / 1000.0;
+                            })
+                    .register(meterRegistry);
         }
 
         @Override
@@ -89,16 +160,73 @@ public class CarveTsaAutoConfiguration {
                 t.setDaemon(true);
                 return t;
             });
-            long ms = Math.max(1000, interval.toMillis());
-            exec.scheduleAtFixedRate(() -> {
-                try {
-                    service.anchor();
-                } catch (Exception e) {
-                    LOG.log(Level.WARNING, "TSA anchor failed (will retry next interval): "
-                            + e.getMessage());
+            long ms = Math.max(1000, props.anchorInterval().toMillis());
+            exec.scheduleAtFixedRate(this::tick, ms, ms, TimeUnit.MILLISECONDS);
+            LOG.info(
+                    "CarveTrace TSA anchor scheduler started (interval="
+                            + props.anchorInterval()
+                            + ", on-escalation="
+                            + props.failurePolicy().onEscalation()
+                            + ")");
+        }
+
+        /** Visible for tests. */
+        void tick() {
+            try {
+                service.anchor();
+                consecutiveFailures.set(0);
+                lastSuccessfulAnchorAt.set(Instant.now());
+            } catch (Exception e) {
+                int failures = consecutiveFailures.incrementAndGet();
+                LOG.log(
+                        Level.WARNING,
+                        "TSA anchor failed (will retry next interval ; consecutive="
+                                + failures
+                                + "): "
+                                + e.getMessage());
+                if (failures >= props.failurePolicy().maxConsecutiveFailures()) {
+                    escalate(TsaAnchorEscalationEvent.Reason.CONSECUTIVE_FAILURES, failures);
                 }
-            }, ms, ms, TimeUnit.MILLISECONDS);
-            LOG.info("CarveTrace TSA anchor scheduler started (interval=" + interval + ")");
+            }
+            // Staleness check fires even when the current tick succeeds — covers the case where
+            // earlier failures left a large gap and the operator wants alerting on it.
+            Instant last = lastSuccessfulAnchorAt.get();
+            if (last != null) {
+                Duration gap = Duration.between(last, Instant.now());
+                if (gap.compareTo(props.failurePolicy().gapAlertThreshold()) > 0) {
+                    escalate(TsaAnchorEscalationEvent.Reason.STALENESS, consecutiveFailures.get());
+                }
+            }
+        }
+
+        private void escalate(TsaAnchorEscalationEvent.Reason reason, int failures) {
+            Instant last = lastSuccessfulAnchorAt.get();
+            Duration gap = last == null ? Duration.ZERO : Duration.between(last, Instant.now());
+            CarveTsaProperties.OnEscalation policy = props.failurePolicy().onEscalation();
+            if (reason == TsaAnchorEscalationEvent.Reason.CONSECUTIVE_FAILURES) {
+                escalationConsecutiveCounter.increment();
+            } else {
+                escalationStalenessCounter.increment();
+            }
+            String msg =
+                    "TSA anchor escalation : reason="
+                            + reason
+                            + " consecutiveFailures="
+                            + failures
+                            + " gap="
+                            + gap;
+            switch (policy) {
+                case WARN -> LOG.severe(msg);
+                case PUBLISH -> LOG.info(msg);
+                case HALT -> LOG.severe(msg + " — closing ApplicationContext (HALT mode)");
+            }
+            if (events != null) {
+                events.publishEvent(
+                        new TsaAnchorEscalationEvent(this, reason, failures, last, gap));
+            }
+            if (policy == CarveTsaProperties.OnEscalation.HALT && appContext != null) {
+                appContext.close();
+            }
         }
 
         @Override
