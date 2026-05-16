@@ -45,6 +45,9 @@ import org.springframework.transaction.annotation.Transactional;
 @TestPropertySource(properties = {
         "carvetrace.outbox.enabled=true",
         "carvetrace.outbox.poll-interval-ms=100",
+        // v0.2.8 — this test pre-dates row-integrity ; keep the surface unchanged for
+        // backward compat. OutboxIntegrityIntegrationTest exercises the integrity path.
+        "carvetrace.outbox.integrity.enabled=false",
         "spring.datasource.url=jdbc:h2:mem:outboxtest;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",

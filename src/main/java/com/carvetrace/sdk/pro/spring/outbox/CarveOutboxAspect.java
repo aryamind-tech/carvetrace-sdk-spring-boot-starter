@@ -4,6 +4,7 @@
  */
 package com.carvetrace.sdk.pro.spring.outbox;
 
+import com.carvetrace.sdk.pro.spring.outbox.integrity.OutboxIntegrityCalculator;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -34,9 +35,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class CarveOutboxAspect {
 
     private final OutboxRepository repository;
+    private final OutboxIntegrityCalculator integrity;
 
     public CarveOutboxAspect(OutboxRepository repository) {
+        this(repository, null);
+    }
+
+    /** v0.2.8 — overload that wires the row-integrity calculator. {@code null} disables MAC stamping. */
+    public CarveOutboxAspect(OutboxRepository repository, OutboxIntegrityCalculator integrity) {
         this.repository = repository;
+        this.integrity = integrity;
     }
 
     @Around("@annotation(com.carvetrace.sdk.pro.spring.outbox.CarveOutboxProducer)")
@@ -55,7 +63,12 @@ public class CarveOutboxAspect {
                 ann.producerId() == null || ann.producerId().isEmpty() ? "default" : ann.producerId(),
                 payload,
                 ann.eventType());
+        // First save : id is assigned by IDENTITY ; we need it inside the MAC preimage.
         repository.save(entry);
+        if (integrity != null) {
+            entry.setIntegrityMac(integrity.compute(entry));
+            repository.save(entry);
+        }
         return result;
     }
 }

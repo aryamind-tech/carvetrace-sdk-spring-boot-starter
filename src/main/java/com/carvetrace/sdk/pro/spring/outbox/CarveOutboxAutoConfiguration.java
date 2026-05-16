@@ -4,16 +4,21 @@
  */
 package com.carvetrace.sdk.pro.spring.outbox;
 
+import com.carvetrace.sdk.pro.spring.outbox.integrity.OutboxIntegrityCalculator;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Metrics;
 import jakarta.persistence.EntityManager;
 import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -51,8 +56,10 @@ public class CarveOutboxAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public CarveOutboxAspect carveOutboxAspect(OutboxRepository repository) {
-        return new CarveOutboxAspect(repository);
+    public CarveOutboxAspect carveOutboxAspect(
+            OutboxRepository repository,
+            ObjectProvider<OutboxIntegrityCalculator> integrity) {
+        return new CarveOutboxAspect(repository, integrity.getIfAvailable());
     }
 
     @Bean
@@ -71,9 +78,15 @@ public class CarveOutboxAutoConfiguration {
     public OutboxScheduler outboxScheduler(
             OutboxRepository repository,
             BiConsumer<OutboxEntry, OutboxRepository> publisher,
-            CarveOutboxProperties props) {
+            CarveOutboxProperties props,
+            ObjectProvider<OutboxIntegrityCalculator> integrity,
+            ObjectProvider<MeterRegistry> meterRegistry,
+            ApplicationEventPublisher events) {
         return new OutboxScheduler(
                 repository, publisher,
-                props.batchSize(), props.maxRetries(), props.retryBackoffMs());
+                props.batchSize(), props.maxRetries(), props.retryBackoffMs(),
+                meterRegistry.getIfAvailable(() -> Metrics.globalRegistry),
+                integrity.getIfAvailable(),
+                events);
     }
 }

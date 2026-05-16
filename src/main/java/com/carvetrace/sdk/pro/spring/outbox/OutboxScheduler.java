@@ -4,6 +4,8 @@
  */
 package com.carvetrace.sdk.pro.spring.outbox;
 
+import com.carvetrace.sdk.pro.spring.outbox.integrity.OutboxIntegrityCalculator;
+import com.carvetrace.sdk.pro.spring.outbox.integrity.OutboxIntegrityViolationEvent;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.Gauge;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +50,10 @@ public class OutboxScheduler {
     private final Counter publishedFailureCounter;
     private final Timer publishDurationTimer;
     private final DistributionSummary publishLagSummary;
+    // v0.2.8 — row-integrity wiring. Both fields nullable for v0.1 callers.
+    private final OutboxIntegrityCalculator integrity;
+    private final ApplicationEventPublisher events;
+    private final Counter tamperedCounter;
 
     public OutboxScheduler(
             OutboxRepository repository,
@@ -54,7 +61,15 @@ public class OutboxScheduler {
             int batchSize,
             int maxRetries,
             long retryBackoffMs) {
-        this(repository, publisher, batchSize, maxRetries, retryBackoffMs, Metrics.globalRegistry);
+        this(
+                repository,
+                publisher,
+                batchSize,
+                maxRetries,
+                retryBackoffMs,
+                Metrics.globalRegistry,
+                null,
+                null);
     }
 
     /** v0.2.1 overload accepting an explicit MeterRegistry. */
@@ -65,6 +80,19 @@ public class OutboxScheduler {
             int maxRetries,
             long retryBackoffMs,
             MeterRegistry meterRegistry) {
+        this(repository, publisher, batchSize, maxRetries, retryBackoffMs, meterRegistry, null, null);
+    }
+
+    /** v0.2.8 overload accepting the integrity calculator + Spring event publisher. */
+    public OutboxScheduler(
+            OutboxRepository repository,
+            BiConsumer<OutboxEntry, OutboxRepository> publisher,
+            int batchSize,
+            int maxRetries,
+            long retryBackoffMs,
+            MeterRegistry meterRegistry,
+            OutboxIntegrityCalculator integrity,
+            ApplicationEventPublisher events) {
         this.repository = repository;
         this.publisher = publisher;
         this.batchSize = batchSize;
@@ -91,6 +119,11 @@ public class OutboxScheduler {
         Gauge.builder("carvetrace_outbox_pending_count", this, OutboxScheduler::pendingCount)
                 .description("Number of pending outbox entries (polled gauge)")
                 .register(meterRegistry);
+        this.tamperedCounter = Counter.builder("carvetrace_outbox_tampered_total")
+                .description("Outbox rows whose stored HMAC did not match the recomputed MAC")
+                .register(meterRegistry);
+        this.integrity = integrity;
+        this.events = events;
     }
 
     /** v0.2.1 — gauge support for pending count. */
@@ -123,6 +156,28 @@ public class OutboxScheduler {
 
     @Transactional
     protected void publishOne(OutboxEntry entry) {
+        // v0.2.8 — verify the row-integrity MAC before doing anything else. Legacy rows
+        // (all-zero MAC from the migration) are skipped so existing data continues to flow ;
+        // every row written by the v0.2.8 aspect carries a real MAC.
+        if (integrity != null && !OutboxIntegrityCalculator.isLegacy(entry)) {
+            if (!integrity.verify(entry)) {
+                entry.setStatus(OutboxEntry.Status.TAMPERED);
+                repository.save(entry);
+                tamperedCounter.increment();
+                LOG.severe(
+                        "OUTBOX ROW INTEGRITY VIOLATION entry="
+                                + entry.getId()
+                                + " producer="
+                                + entry.getProducerId()
+                                + " — marking TAMPERED, will NOT publish");
+                if (events != null) {
+                    events.publishEvent(
+                            new OutboxIntegrityViolationEvent(
+                                    this, entry.getId(), entry.getProducerId()));
+                }
+                return;
+            }
+        }
         // Exponential backoff : skip if recent retry too soon ago.
         if (entry.getRetryCount() > 0) {
             long backoff = Math.min(

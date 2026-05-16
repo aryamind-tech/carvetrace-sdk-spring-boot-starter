@@ -27,7 +27,7 @@ import java.time.Instant;
 })
 public class OutboxEntry {
 
-    public enum Status { PENDING, PUBLISHING, PUBLISHED, FAILED }
+    public enum Status { PENDING, PUBLISHING, PUBLISHED, FAILED, TAMPERED }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -51,6 +51,17 @@ public class OutboxEntry {
 
     @Enumerated(EnumType.STRING)
     private Status status;
+
+    /**
+     * v0.2.8 — HMAC-SHA256 over the canonical preimage
+     * {@code id || created_at || payload || event_type || producer_id}. Computed at insert by
+     * {@link integrity.OutboxIntegrityCalculator}, re-verified at publication by the scheduler.
+     * Rows inserted before v0.2.8 carry the all-zero 32-byte default and are treated as
+     * {@code legacy} (skipped by integrity verification — operators run the rotation script to
+     * backfill).
+     */
+    @Lob
+    private byte[] integrityMac;
 
     public OutboxEntry() {}
 
@@ -83,4 +94,7 @@ public class OutboxEntry {
     public void setPublishedAt(Instant publishedAt) { this.publishedAt = publishedAt; }
     public void setRetryCount(int retryCount) { this.retryCount = retryCount; }
     public void setStatus(Status status) { this.status = status; }
+
+    public byte[] getIntegrityMac() { return integrityMac; }
+    public void setIntegrityMac(byte[] integrityMac) { this.integrityMac = integrityMac; }
 }

@@ -37,4 +37,18 @@
         </createIndex>
     </changeSet>
 
+    <!--
+      v0.2.8 — row-integrity column (CARVETRACE.OUTBOX.INTEGRITY Phase 1).
+      Existing legacy rows receive an all-zero 32-byte MAC and are skipped
+      by the integrity verification at publication time (see
+      OutboxIntegrityCalculator.isLegacy). Backfilling those rows with
+      real MACs is a manual operator step (rotation procedure documented
+      in docs/outbox-integrity-guide.md).
+    -->
+    <changeSet id="carvetrace-outbox-2-integrity-mac" author="carvetrace">
+        <addColumn tableName="carvetrace_outbox">
+            <column name="integrity_mac" type="BLOB"/>
+        </addColumn>
+    </changeSet>
+
 </databaseChangeLog>
