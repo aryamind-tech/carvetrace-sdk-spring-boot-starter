@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /**
  * D52 / 09.16 wiring tests for the PKCS#11 branch in {@link CarveAutoConfiguration#loadKeyMaterial}.
  * Pure validation-path coverage — no SunPKCS11 provider is instantiated. End-to-end SoftHSM2
- * coverage lives in {@code onde-sdk-java-core}'s gated test suite.
+ * coverage lives in {@code carvetrace-sdk-java-core}'s gated test suite.
  */
 class CarveAutoConfigurationPkcs11Test {
 
@@ -83,7 +83,7 @@ class CarveAutoConfigurationPkcs11Test {
 
     @Test
     void rejectsUnsetPinEnvVar() {
-        String unsetEnv = "ONDE_PROPS_TEST_DEFINITELY_UNSET_" + System.nanoTime();
+        String unsetEnv = "CARVETRACE_PROPS_TEST_DEFINITELY_UNSET_" + System.nanoTime();
         CarveProperties props =
                 new CarveProperties(
                         new CarveProperties.SigningProperties(

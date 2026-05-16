@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -24,7 +24,7 @@ import java.util.Optional;
  * In-memory {@link CarveRuntime} helpers for the starter's structural tests.
  *
  * <p>The full byte-identity proof between the annotation runtime and the direct API ships in
- * {@code onde-sdk-java-pro}'s {@code AnnotationVsDirectApiByteIdentityTest}; these helpers
+ * {@code carvetrace-sdk-java-pro}'s {@code AnnotationVsDirectApiByteIdentityTest}; these helpers
  * just produce a buildable runtime so the auto-config wiring tests can exercise bean
  * conditions without touching disk or RocksDB.
  */

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Maven settings used by local devs (and future CI) to resolve onde snapshot
+  Maven settings used by local devs (and future CI) to resolve carvetrace snapshot
   artifacts via GitHub Packages.
 
   Each <server> id MUST match an <id> referenced by the consumer pom's
@@ -22,17 +22,17 @@
                               https://maven.apache.org/xsd/settings-1.0.0.xsd">
   <servers>
     <server>
-      <id>github-onde-protocol</id>
+      <id>github-carvetrace-protocol</id>
       <username>${env.GITHUB_ACTOR}</username>
       <password>${env.GITHUB_TOKEN_READ}</password>
     </server>
     <server>
-      <id>github-onde-sdk-java</id>
+      <id>github-carvetrace-sdk-java</id>
       <username>${env.GITHUB_ACTOR}</username>
       <password>${env.GITHUB_TOKEN_READ}</password>
     </server>
     <server>
-      <id>github-onde-sdk-java-pro</id>
+      <id>github-carvetrace-sdk-java-pro</id>
       <username>${env.GITHUB_ACTOR}</username>
       <password>${env.GITHUB_TOKEN_READ}</password>
     </server>

@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  *
@@ -40,7 +40,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 
 /**
- * Spring Boot auto-configuration for the Onde annotation runtime (D47.4.1, prompt 09.11.0a).
+ * Spring Boot auto-configuration for the Carvetrace annotation runtime (D47.4.1, prompt 09.11.0a).
  *
  * <p>Wires {@link CarveRuntime}, {@link CarveAnnotationRegistrar}, the
  * {@link CarveBeanPostProcessor} that auto-discovers annotated beans, and (only when actuator
@@ -67,7 +67,7 @@ public class CarveAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public CarveRuntime ondeRuntime(
+    public CarveRuntime carvetraceRuntime(
             CarveProperties props,
             ChainHeadStore chainHeadStore,
             ConsumerCheckpointer consumerCheckpointer,
@@ -85,13 +85,13 @@ public class CarveAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public CarveAnnotationRegistrar ondeAnnotationRegistrar(CarveRuntime runtime) {
+    public CarveAnnotationRegistrar carvetraceAnnotationRegistrar(CarveRuntime runtime) {
         return new CarveAnnotationRegistrar(runtime);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public CarveBeanPostProcessor ondeBeanPostProcessor(
+    public CarveBeanPostProcessor carvetraceBeanPostProcessor(
             CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
         return new CarveBeanPostProcessor(runtime, registrar);
     }
@@ -104,7 +104,7 @@ public class CarveAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public CarveRuntimeShutdownLifecycle ondeRuntimeShutdownLifecycle(CarveRuntime runtime) {
+    public CarveRuntimeShutdownLifecycle carvetraceRuntimeShutdownLifecycle(CarveRuntime runtime) {
         return new CarveRuntimeShutdownLifecycle(runtime);
     }
 
@@ -112,42 +112,42 @@ public class CarveAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public ChainHeadStore ondeChainHeadStore(CarveProperties props) {
+    public ChainHeadStore carvetraceChainHeadStore(CarveProperties props) {
         return buildChainHeadStore(props);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public ConsumerCheckpointer ondeConsumerCheckpointer(CarveProperties props) {
+    public ConsumerCheckpointer carvetraceConsumerCheckpointer(CarveProperties props) {
         return buildConsumerCheckpointer(props);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public ProducerKeyMaterial ondeProducerKeyMaterial(CarveProperties props) {
+    public ProducerKeyMaterial carvetraceProducerKeyMaterial(CarveProperties props) {
         return loadKeyMaterial(props);
     }
 
     @Bean
     @ConditionalOnMissingBean
-    public EventSigner ondeEventSigner(ProducerKeyMaterial keyMaterial) {
+    public EventSigner carvetraceEventSigner(ProducerKeyMaterial keyMaterial) {
         return new EventSigner(keyMaterial.privateKey());
     }
 
     /**
-     * F-STORE-QUERY-ERGONOMICS item 6 — virtual-threads executor for heavy Onde call sites
+     * F-STORE-QUERY-ERGONOMICS item 6 — virtual-threads executor for heavy Carvetrace call sites
      * (consumer dispatch, EventSink, query iterators). Each task spawns a fresh virtual thread,
      * Java 21 Loom. Applications opting out (e.g. carrier-thread-affinity-sensitive code) supply
-     * their own bean named {@code ondeVirtualExecutor}.
+     * their own bean named {@code carvetraceVirtualExecutor}.
      *
-     * <p>Reactive callers (Project Reactor / WebFlux): wrap blocking Onde calls in
+     * <p>Reactive callers (Project Reactor / WebFlux): wrap blocking Carvetrace calls in
      * {@code Mono.fromCallable(...).subscribeOn(Schedulers.boundedElastic())}; the SDK does NOT
      * provide a native reactive surface in v0.1.x. See the starter README "Virtual threads
      * (Java 21) and reactive callers" section.
      */
-    @Bean(name = "ondeVirtualExecutor")
-    @ConditionalOnMissingBean(name = "ondeVirtualExecutor")
-    public java.util.concurrent.ExecutorService ondeVirtualExecutor() {
+    @Bean(name = "carvetraceVirtualExecutor")
+    @ConditionalOnMissingBean(name = "carvetraceVirtualExecutor")
+    public java.util.concurrent.ExecutorService carvetraceVirtualExecutor() {
         return java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
     }
 
@@ -163,7 +163,7 @@ public class CarveAutoConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public io.carvetrace.sdk.pro.multiparty.MultiPartySignerRegistry ondeMultiPartySignerRegistry(
+    public io.carvetrace.sdk.pro.multiparty.MultiPartySignerRegistry carvetraceMultiPartySignerRegistry(
             org.springframework.context.ApplicationContext ctx) {
         io.carvetrace.sdk.pro.multiparty.MultiPartySignerRegistry registry =
                 new io.carvetrace.sdk.pro.multiparty.MultiPartySignerRegistry();
@@ -195,7 +195,7 @@ public class CarveAutoConfiguration {
      * F-STORE-QUERY-ERGONOMICS item 12 — expose the {@link Pkcs11EventSigner} as a bean when
      * {@code carvetrace.signing.type=pkcs11}. Applications that need direct HSM metadata access (e.g.
      * to retrieve the public key for trust-store setup) inject this bean; the canonical signing
-     * entry point remains {@link #ondeEventSigner}, which wraps the same PKCS#11 private-key
+     * entry point remains {@link #carvetraceEventSigner}, which wraps the same PKCS#11 private-key
      * handle as a standard {@link EventSigner}. The {@code @ConditionalOnProperty} guard means
      * the bean is absent when signing is in software mode — applications that depend on it
      * declaratively get a wiring failure on startup with a clear message.
@@ -206,25 +206,25 @@ public class CarveAutoConfiguration {
             prefix = "carvetrace.signing",
             name = "type",
             havingValue = "pkcs11")
-    public Pkcs11EventSigner ondePkcs11Signer(CarveProperties props) {
+    public Pkcs11EventSigner carvetracePkcs11Signer(CarveProperties props) {
         return loadPkcs11Signer(props.signing().pkcs11());
     }
 
     /**
      * Default {@link EventSink} is a no-op — events advance the chain head but nothing is
-     * persisted downstream. Applications wire their own sink (e.g. an Onde Store gRPC client)
+     * persisted downstream. Applications wire their own sink (e.g. an Carvetrace Store gRPC client)
      * by defining an {@code EventSink} bean.
      */
     @Bean
     @ConditionalOnMissingBean
-    public EventSink ondeEventSink() {
+    public EventSink carvetraceEventSink() {
         return new NoOpEventSink();
     }
 
     @Bean
     @ConditionalOnClass(name = "org.springframework.boot.actuate.endpoint.annotation.Endpoint")
     @ConditionalOnMissingBean
-    public CarveMetricsActuatorEndpoint ondeMetricsEndpoint(
+    public CarveMetricsActuatorEndpoint carvetraceMetricsEndpoint(
             CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
         return new CarveMetricsActuatorEndpoint(runtime, registrar);
     }
@@ -288,7 +288,7 @@ public class CarveAutoConfiguration {
      *   <li>The SunPKCS11-backed {@link PrivateKey} handle — the private scalar never leaves the
      *       HSM
      *   <li>The token-resident {@link PublicKey} (read from the cert stored alongside the key by
-     *       {@code onde key gen --pkcs11})
+     *       {@code carvetrace key gen --pkcs11})
      *   <li>The 32-byte SHA-256 fingerprint of the public key (the {@link CarveRuntime} primary
      *       identity)
      * </ul>
@@ -303,7 +303,7 @@ public class CarveAutoConfiguration {
                             + alias
                             + "' has no associated public key on the token — the token must"
                             + " store a certificate alongside the key (created automatically"
-                            + " by `onde key gen --pkcs11`)");
+                            + " by `carvetrace key gen --pkcs11`)");
         }
         byte[] fingerprint = KeyFingerprint.fingerprint(pub);
         return new ProducerKeyMaterial(signer.privateKey(), pub, fingerprint);
@@ -332,7 +332,7 @@ public class CarveAutoConfiguration {
         if (alias == null || alias.isBlank()) {
             throw new IllegalStateException(
                     "carvetrace.signing.pkcs11.key-alias must name the CKA_LABEL of the private key"
-                            + " on the token (typically created via `onde key gen --pkcs11`)");
+                            + " on the token (typically created via `carvetrace key gen --pkcs11`)");
         }
         if (pinEnv == null || pinEnv.isBlank()) {
             throw new IllegalStateException(
@@ -403,14 +403,14 @@ public class CarveAutoConfiguration {
 
     /**
      * Bundle of producer key material returned by the configurable
-     * {@link #ondeProducerKeyMaterial} bean. Carries the private key (for the signer), the
+     * {@link #carvetraceProducerKeyMaterial} bean. Carries the private key (for the signer), the
      * public key (callers may want it for trust-store wiring), and the 32-byte SHA-256
      * fingerprint of the DER-encoded public key (the {@link CarveRuntime} primary identity).
      */
     public record ProducerKeyMaterial(
             PrivateKey privateKey, PublicKey publicKey, byte[] fingerprint) {}
 
-    /** Trivial sink that drops every event — see {@link #ondeEventSink()} javadoc. */
+    /** Trivial sink that drops every event — see {@link #carvetraceEventSink()} javadoc. */
     static final class NoOpEventSink implements EventSink {
         @Override
         public void accept(CarveEvent event) {

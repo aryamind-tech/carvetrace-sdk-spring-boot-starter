@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Demonstrates wiring of a {@link CarveProducer}-annotated method and an
  * {@link CarveConsumer}-annotated method through the auto-configuration. The producer
- * annotation in {@code onde-sdk-java-core} is currently a marker (no {@code log}/{@code
+ * annotation in {@code carvetrace-sdk-java-core} is currently a marker (no {@code log}/{@code
  * delivery} elements at v0.1.0 per its javadoc); the {@code log} target the prompt template
  * sketches is implicit in the bean's role rather than annotation-supplied.
  *

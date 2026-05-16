@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  *
@@ -22,7 +22,7 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 
 /**
- * Spring {@link BeanPostProcessor} that auto-registers Onde-annotated beans through the existing
+ * Spring {@link BeanPostProcessor} that auto-registers Carvetrace-annotated beans through the existing
  * {@link CarveAnnotationRegistrar}. Created by {@link CarveAutoConfiguration} (D47.4.1, prompt
  * 09.11.0a).
  *

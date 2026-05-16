@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -167,17 +167,17 @@ class ConsumerErrorIntegrationTest {
         }
 
         @Bean
-        public CarveRuntime ondeRuntime(EventSink sink) {
+        public CarveRuntime carvetraceRuntime(EventSink sink) {
             return TestRuntimes.minimalWithSink(sink);
         }
 
         @Bean
-        public CarveAnnotationRegistrar ondeAnnotationRegistrar(CarveRuntime runtime) {
+        public CarveAnnotationRegistrar carvetraceAnnotationRegistrar(CarveRuntime runtime) {
             return new CarveAnnotationRegistrar(runtime);
         }
 
         @Bean
-        public CarveBeanPostProcessor ondeBeanPostProcessor(
+        public CarveBeanPostProcessor carvetraceBeanPostProcessor(
                 CarveRuntime runtime, CarveAnnotationRegistrar registrar) {
             return new CarveBeanPostProcessor(runtime, registrar);
         }

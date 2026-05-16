@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -47,7 +47,7 @@ class CarveMetricsActuatorEndpointTest {
         CarveMetricsActuatorEndpoint ep = new CarveMetricsActuatorEndpoint(rt, registrar);
 
         // Drive the metrics directly — the registrar -> dispatcher -> metrics path is
-        // exercised by onde-sdk-java-pro tests; here we only assert the endpoint
+        // exercised by carvetrace-sdk-java-pro tests; here we only assert the endpoint
         // surfaces what's already tracked.
         rt.metrics().recordConsumerInvocation("payments-consumer");
         rt.metrics().recordConsumerInvocation("payments-consumer");

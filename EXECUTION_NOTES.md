@@ -7,7 +7,7 @@ and document the choice in `EXECUTION_NOTES.md` at the new repo root."
 
 ## Substrate adaptations vs prompt assumptions
 
-The prompt's snippet for `OndeAutoConfiguration` calls
+The prompt's snippet for `CarvetraceAutoConfiguration` calls
 `CarveRuntime.builder().signingKey(...)` with a single `signingKey`
 input. Reconnaissance showed `CarveRuntime.builder()` actually requires
 SIX values: `chainHeadStore`, `consumerCheckpointer`, `signer` (an
@@ -26,8 +26,8 @@ of the DER public key), `sink` (an `EventSink`), plus optional
   autoconfig).
 * `EventSink` defaults to a no-op sink (events advance the chain head
   but are not persisted to a downstream segment store). When
-  `onde.store.mode=store` is set in v0.1.1+, the sink will be a gRPC
-  client to onde-store; for v0.1.0 the user wires their own
+  `carvetrace.store.mode=store` is set in v0.1.1+, the sink will be a gRPC
+  client to carvetrace-store; for v0.1.0 the user wires their own
   `EventSink` `@Bean` if they want non-trivial persistence.
 * `clock` defaults to a fresh `HybridLogicalClock` (matches what
   `CarveRuntime` would do internally if omitted, but explicit here for
@@ -44,25 +44,25 @@ public CarveEvent processPayment(PaymentRequest request) { ... }
 ```
 
 The actual `@CarveProducer` annotation in
-`onde-sdk-java/src/main/java/io/carvetrace/sdk/annotations/OndeProducer.java`
+`carvetrace-sdk-java/src/main/java/io/carvetrace/sdk/annotations/CarvetraceProducer.java`
 ships with NO elements at v0.1.0 — it is a marker annotation per its
 javadoc ("Placeholder; element fields such as `log`, `delivery`, and
 `durability` will be added with the runtime that reads them"). The
 sample app therefore uses `@CarveProducer` without `log=`, and the
 producer id is derived from the method name + declaring class (mirrors
 what `ReflectiveAnnotationScanner` already does in
-`onde-sdk-java-pro`).
+`carvetrace-sdk-java-pro`).
 
 `@CarveConsumer` does carry `from()` + `ordering()`, so the consumer
 sample uses `@CarveConsumer(from = "payments", ordering = Ordering.CHAIN)`
 (note: `from` is `String`, not `String[]`, contrary to the prompt's
 `from = {"payments"}` snippet).
 
-## `OndeMetricsActuatorEndpoint` — adapted to actual `CarveMetrics` API
+## `CarvetraceMetricsActuatorEndpoint` — adapted to actual `CarveMetrics` API
 
 The prompt's snippet calls `runtime.metrics().producerCount()`,
 `eventsEmittedCount()`, `verificationFailureCount()`, etc. The actual
-`CarveMetrics` (in onde-sdk-java-pro) does NOT expose those aggregate
+`CarveMetrics` (in carvetrace-sdk-java-pro) does NOT expose those aggregate
 accessors — it exposes `snapshotProducer(producerId)` /
 `snapshotConsumer(consumerId)` returning per-id stat records. The
 endpoint therefore returns the snapshot maps directly, plus aggregate
@@ -87,7 +87,7 @@ Phase 7's "cross-path identity test (annotation runtime vs direct API)"
 through the Spring wiring path requires a working `EventSink` and
 shared `ChainHeadStore` between the two paths. The starter test ships
 the structural wiring (sample app boots, beans register) but the full
-byte-identity assertion lives in `onde-sdk-java-pro`'s existing
+byte-identity assertion lives in `carvetrace-sdk-java-pro`'s existing
 `AnnotationVsDirectApiByteIdentityTest` (09.11 Phase 8). Re-running it
 through the Spring path is a follow-up — calling it out explicitly
 here so the gap is visible.
@@ -100,11 +100,11 @@ here so the gap is visible.
 
 ## D52 / 09.16 — PKCS#11 wiring (added 2026-05-10)
 
-`OndeAutoConfiguration.loadKeyMaterial(...)` now wires the
-`onde.signing.type=pkcs11` branch to the SDK's `Pkcs11EventSigner`
+`CarvetraceAutoConfiguration.loadKeyMaterial(...)` now wires the
+`carvetrace.signing.type=pkcs11` branch to the SDK's `Pkcs11EventSigner`
 (replacing the placeholder that threw "ships via D52"). The PIN is
 sourced from the env var named in
-`onde.signing.pkcs11.pin-env-var`; the slot id is currently fixed at
+`carvetrace.signing.pkcs11.pin-env-var`; the slot id is currently fixed at
 `0` because the existing `Pkcs11Properties` record (introduced in
 09.11.0a Phase 5) does not carry a `slot` field. Adding a `slot`
 field to `Pkcs11Properties` would require touching the public
@@ -115,9 +115,9 @@ Customers needing a non-zero slot for v0.1.0 wire a custom
 `Pkcs11EventSigner.forSlot(library, slot, pin, alias)` directly.
 
 Tests:
-- `OndePropertiesTest` +1 (`pkcs11PropertiesBindFromKebabCaseYaml`)
+- `CarvetracePropertiesTest` +1 (`pkcs11PropertiesBindFromKebabCaseYaml`)
   exercises kebab-case binding for the `Pkcs11Properties` record.
-- `OndeAutoConfigurationPkcs11Test` (new file) covers all
+- `CarvetraceAutoConfigurationPkcs11Test` (new file) covers all
   validation paths in `loadPkcs11Key` — missing block, blank
   config-path, blank alias, blank pin-env-var, unset pin-env-var.
 
@@ -125,9 +125,9 @@ Tests:
 
 SoftHSM2 is not installed in the local development environment
 where 09.16 was executed, so the SoftHSM2-gated tests in
-`onde-sdk-java-core` (`Pkcs11EventSignerSoftHsmTest`),
-`onde-witness/witness-server` (`IdentityLoaderPkcs11SoftHsmTest`),
-and `onde-cli` (`KeyCommandSoftHsmTest`) were SKIPPED, not
+`carvetrace-sdk-java-core` (`Pkcs11EventSignerSoftHsmTest`),
+`carvetrace-witness/witness-server` (`IdentityLoaderPkcs11SoftHsmTest`),
+and `carvetrace-cli` (`KeyCommandSoftHsmTest`) were SKIPPED, not
 fabricated as PASS. Each test self-skips with a clear
 `assumeTrue` / `@EnabledIfSoftHsmAvailable` reason like
 "softhsm2-util not on PATH — install SoftHSM2 to enable".
@@ -139,7 +139,7 @@ host:
    - Debian/Ubuntu: `apt-get install softhsm2`
    - Fedora/RHEL:   `dnf install softhsm`
    - macOS:         `brew install softhsm`
-2. Export `ONDE_PKCS11_PIN=1234` (matches the PIN the tests use
+2. Export `CARVETRACE_PKCS11_PIN=1234` (matches the PIN the tests use
    when initialising their per-test SoftHSM2 token).
 3. Re-run the build: `mvn test`.
 
@@ -155,18 +155,18 @@ real SunPKCS11 provider.
 The starter's existing test suite has compilation and runtime
 gaps that pre-date D52:
 
-- `OndeAutoConfigurationTest` referenced
+- `CarvetraceAutoConfigurationTest` referenced
   `EndpointAutoConfiguration` /
   `WebEndpointAutoConfiguration` from
   `spring-boot-actuator-autoconfigure` without the dep being
   declared in test scope. Fixed in this prompt by adding the
   test-scope dep so the new D52 tests can compile.
-- Several beans in `OndeIntegrationTest`,
-  `OndeBeanPostProcessorTest`, and the actuator-endpoint test
+- Several beans in `CarvetraceIntegrationTest`,
+  `CarvetraceBeanPostProcessorTest`, and the actuator-endpoint test
   fail at runtime because the embedded chain-head store path
-  requires a writeable `onde.store.embedded-data-dir` and
+  requires a writeable `carvetrace.store.embedded-data-dir` and
   references `io.carvetrace.sdk.pro.persistence.internal.*` classes
   that are stubs at v0.1.0. These failures pre-date D52 and are
   out of scope for 09.16; the D52 contributions verify clean
   via the targeted invocation:
-  `mvn test -Dtest='OndePropertiesTest,OndeAutoConfigurationPkcs11Test'`.
+  `mvn test -Dtest='CarvetracePropertiesTest,CarvetraceAutoConfigurationPkcs11Test'`.

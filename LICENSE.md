@@ -63,4 +63,4 @@ This license template has not yet been reviewed by Moroccan legal
 counsel as of 2026-05-08. Review and adjustment by a qualified
 attorney is required before signing any customer agreement that
 incorporates this text by reference. See `findings.md` 09.03 entry
-in the onde meta-repo.
+in the carvetrace meta-repo.

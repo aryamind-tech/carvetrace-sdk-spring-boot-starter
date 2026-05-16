@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * F-STORE-QUERY-ERGONOMICS item 15 — verifies that the
- * {@link CarveAutoConfiguration#ondeMultiPartySignerRegistry} bean factory discovers beans
+ * {@link CarveAutoConfiguration#carvetraceMultiPartySignerRegistry} bean factory discovers beans
  * annotated with {@link MultiPartySigner} and registers them under their declared aliases.
  *
  * <p>The test invokes the bean factory directly on a minimal {@code
@@ -35,7 +35,7 @@ class MultiPartySignerAutoWiringTest {
         try (AnnotationConfigApplicationContext ctx =
                 new AnnotationConfigApplicationContext(SignersConfig.class)) {
             MultiPartySignerRegistry registry =
-                    new CarveAutoConfiguration().ondeMultiPartySignerRegistry(ctx);
+                    new CarveAutoConfiguration().carvetraceMultiPartySignerRegistry(ctx);
             assertThat(registry.require("auditor")).isInstanceOf(AuditorSigner.class);
             assertThat(registry.require("treasurer")).isInstanceOf(TreasurerSigner.class);
         }
@@ -46,7 +46,7 @@ class MultiPartySignerAutoWiringTest {
         try (AnnotationConfigApplicationContext ctx =
                 new AnnotationConfigApplicationContext(SignersConfig.class)) {
             MultiPartySignerRegistry registry =
-                    new CarveAutoConfiguration().ondeMultiPartySignerRegistry(ctx);
+                    new CarveAutoConfiguration().carvetraceMultiPartySignerRegistry(ctx);
             assertThatThrownBy(() -> registry.require("not-a-real-alias"))
                     .isInstanceOf(io.carvetrace.sdk.pro.multiparty.MultiPartyTimeoutException.class)
                     .hasMessageContaining("not-a-real-alias");
@@ -59,7 +59,7 @@ class MultiPartySignerAutoWiringTest {
                 new AnnotationConfigApplicationContext()) {
             ctx.refresh();
             MultiPartySignerRegistry registry =
-                    new CarveAutoConfiguration().ondeMultiPartySignerRegistry(ctx);
+                    new CarveAutoConfiguration().carvetraceMultiPartySignerRegistry(ctx);
             assertThat(registry.registered()).isEmpty();
         }
     }
@@ -69,7 +69,7 @@ class MultiPartySignerAutoWiringTest {
         try (AnnotationConfigApplicationContext ctx =
                 new AnnotationConfigApplicationContext(MisannotatedConfig.class)) {
             assertThatThrownBy(
-                            () -> new CarveAutoConfiguration().ondeMultiPartySignerRegistry(ctx))
+                            () -> new CarveAutoConfiguration().carvetraceMultiPartySignerRegistry(ctx))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("must implement");
         }

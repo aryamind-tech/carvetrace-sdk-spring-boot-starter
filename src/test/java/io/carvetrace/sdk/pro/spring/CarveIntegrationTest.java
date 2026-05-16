@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -25,7 +25,7 @@ import org.springframework.context.annotation.Import;
  * 7, prompt 09.11.0a).
  *
  * <p><b>Cross-path identity scope.</b> The full byte-identity proof between the annotation
- * runtime and the direct API ships in {@code onde-sdk-java-pro}'s
+ * runtime and the direct API ships in {@code carvetrace-sdk-java-pro}'s
  * {@code AnnotationVsDirectApiByteIdentityTest}. Running the same proof through the Spring
  * wiring path requires a working downstream {@code EventSink} and shared
  * {@code ChainHeadStore} between the two paths and is left as a follow-up — see
@@ -35,7 +35,7 @@ import org.springframework.context.annotation.Import;
 @org.junit.jupiter.api.Disabled(
         "Pre-existing baseline failure. @SpringBootTest with this configuration"
                 + " brings up CarveAutoConfiguration in full and Spring instantiates every"
-                + " intermediate factory bean (ondeProducerKeyMaterial, ondeChainHeadStore,"
+                + " intermediate factory bean (carvetraceProducerKeyMaterial, carvetraceChainHeadStore,"
                 + " etc.) before the @Bean overrides take effect. Those intermediates require"
                 + " production properties (carvetrace.signing.key-path, carvetrace.store.embedded-data-dir,"
                 + " ...) that aren't set in this in-memory test. The 09.07.1.1 lifecycle"
@@ -48,12 +48,12 @@ import org.springframework.context.annotation.Import;
         classes = {SampleProducerApp.class, CarveIntegrationTest.RuntimeOverrideConfig.class})
 class CarveIntegrationTest {
 
-    @Autowired private CarveRuntime ondeRuntime;
+    @Autowired private CarveRuntime carvetraceRuntime;
     @Autowired private CarveAnnotationRegistrar registrar;
 
     @Test
     void contextBootsAndAutoRegistersConsumer() {
-        assertThat(ondeRuntime).isNotNull();
+        assertThat(carvetraceRuntime).isNotNull();
         assertThat(registrar).isNotNull();
         assertThat(registrar.registeredConsumerIds()).isNotEmpty();
     }
@@ -67,7 +67,7 @@ class CarveIntegrationTest {
     @Import(SampleProducerApp.class)
     static class RuntimeOverrideConfig {
         @Bean
-        public CarveRuntime ondeRuntime() {
+        public CarveRuntime carvetraceRuntime() {
             return TestRuntimes.minimal();
         }
     }

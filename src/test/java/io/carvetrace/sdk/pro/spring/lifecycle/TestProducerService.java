@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
  * {@link CarveConsumer @CarveConsumer}-annotated method so the bean post-processor handles
  * both registration paths in one fixture (F-14 closure, prompt 09.07.1).
  *
- * <p>The producer surface in {@code onde-sdk-java-core} is a marker at v0.1.0 (no
+ * <p>The producer surface in {@code carvetrace-sdk-java-core} is a marker at v0.1.0 (no
  * {@code log} element exists yet, per its javadoc), so {@link #processEvent(String)}
  * simulates "first invocation" through a plain method call. Real producer emission goes
  * through {@code CarveRuntime.invokeProducer(...)} directly; the registrar's role is

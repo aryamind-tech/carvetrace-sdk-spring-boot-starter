@@ -29,15 +29,15 @@ jobs:
           cache: maven
           # No server-id: repo-committed settings.xml provides one <server>
           # per pom <repositories> id. Auth via GITHUB_TOKEN_READ env var
-          # bound to ONDE_PACKAGES_PAT (org-wide read scope). Starter is
-          # terminal in the Onde dependency graph (no snapshot publish).
+          # bound to CARVETRACE_PACKAGES_PAT (org-wide read scope). Starter is
+          # terminal in the Carvetrace dependency graph (no snapshot publish).
 
       - name: Build & test
         env:
           GITHUB_ACTOR: ${{ github.actor }}
-          # Cross-repo dep resolution (onde-protocol / onde-sdk-java /
-          # onde-sdk-java-pro) needs org-wide read access via PAT.
+          # Cross-repo dep resolution (carvetrace-protocol / carvetrace-sdk-java /
+          # carvetrace-sdk-java-pro) needs org-wide read access via PAT.
           # secrets.GITHUB_TOKEN only grants own-repo access.
-          GITHUB_TOKEN_READ: ${{ secrets.ONDE_PACKAGES_PAT }}
-          GITHUB_TOKEN: ${{ secrets.ONDE_PACKAGES_PAT }}
+          GITHUB_TOKEN_READ: ${{ secrets.CARVETRACE_PACKAGES_PAT }}
+          GITHUB_TOKEN: ${{ secrets.CARVETRACE_PACKAGES_PAT }}
         run: mvn -B -ntp -s settings.xml clean verify

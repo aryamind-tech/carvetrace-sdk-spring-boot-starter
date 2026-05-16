@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -26,7 +26,7 @@ import org.springframework.aop.framework.ProxyFactory;
  *
  * <p>The processor delegates registration to the same
  * {@code ReflectiveAnnotationScanner} the non-Spring path uses, which keeps the byte-identity
- * proof (already shipped in onde-sdk-java-pro Phase 8) valid through the Spring path. These
+ * proof (already shipped in carvetrace-sdk-java-pro Phase 8) valid through the Spring path. These
  * tests therefore focus on bean-vs-no-bean dispatching, not on registration mechanics.
  */
 class CarveBeanPostProcessorTest {
@@ -88,7 +88,7 @@ class CarveBeanPostProcessorTest {
             "Pre-existing baseline failure: CarveAnnotationRegistrar.register(Object) scans"
                     + " bean.getClass() rather than the AOP target class. Spring AOP isn't an"
                     + " SDK dependency by design (license boundary), so the fix needs a"
-                    + " register-with-target-class overload in onde-sdk-java-pro. Tracked as"
+                    + " register-with-target-class overload in carvetrace-sdk-java-pro. Tracked as"
                     + " LAUNCH-FOLLOWUP — see findings.md.")
     @Test
     void aopProxiedBeanIsUnwrappedToTargetClass() {

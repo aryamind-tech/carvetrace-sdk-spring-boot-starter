@@ -6,7 +6,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-      Spring Boot 3.x auto-configuration starter for the Onde annotation
+      Spring Boot 3.x auto-configuration starter for the Carvetrace annotation
       runtime (D47.4 revised, prompt 09.11.0a). Proprietary commercial.
       NOT for Maven Central — distributed via the private Aryamind
       channel per spec §10.3.
@@ -17,22 +17,22 @@
     <version>0.1.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
-    <name>Onde SDK Spring Boot Starter</name>
+    <name>Carvetrace SDK Spring Boot Starter</name>
     <description>
-        Spring Boot 3.x auto-configuration for the Onde annotation
-        runtime shipped in onde-sdk-java-pro. Wires CarveRuntime,
+        Spring Boot 3.x auto-configuration for the Carvetrace annotation
+        runtime shipped in carvetrace-sdk-java-pro. Wires CarveRuntime,
         scans the application context for @CarveProducer / @CarveConsumer
         / @CarveAggregationProducer beans, and (when actuator is on the
-        classpath) registers an /actuator/onde endpoint exposing
+        classpath) registers an /actuator/carvetrace endpoint exposing
         CarveMetrics. Proprietary commercial — see LICENSE.md.
     </description>
-    <url>https://onde.io</url>
+    <url>https://carvetrace.com</url>
     <inceptionYear>2026</inceptionYear>
 
     <licenses>
         <license>
             <name>Aryamind Proprietary Commercial License</name>
-            <url>https://onde.io/licenses/commercial</url>
+            <url>https://carvetrace.com/licenses/commercial</url>
             <distribution>manual</distribution>
             <comments>Not for redistribution. See LICENSE.md for full terms.</comments>
         </license>
@@ -40,7 +40,7 @@
 
     <organization>
         <name>Aryamind SARL</name>
-        <url>https://onde.io</url>
+        <url>https://carvetrace.com</url>
     </organization>
 
     <properties>
@@ -50,8 +50,8 @@
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
 
-        <onde.version>0.1.0-SNAPSHOT</onde.version>
-        <onde-sdk-core.version>0.1.0-SNAPSHOT</onde-sdk-core.version>
+        <carvetrace.version>0.1.0-SNAPSHOT</carvetrace.version>
+        <carvetrace-sdk-core.version>0.1.0-SNAPSHOT</carvetrace-sdk-core.version>
         <spring-boot.version>3.2.5</spring-boot.version>
         <junit.version>5.11.3</junit.version>
         <assertj.version>3.26.3</assertj.version>
@@ -65,37 +65,37 @@
       supplied by a `github-packages` server-id in the consuming
       developer's settings.xml or CI workflow. LAUNCH.01 Phase 2.
 
-      onde-sdk-java-core ships from the onde-sdk-java repo; onde-sdk-java-
+      carvetrace-sdk-java-core ships from the carvetrace-sdk-java repo; carvetrace-sdk-java-
       pro ships from its own repo and is needed transitively for the
       starter's runtime tests.
     -->
     <repositories>
         <repository>
-            <id>github-onde-protocol</id>
-            <url>https://maven.pkg.github.com/aryamind-tech/onde-protocol</url>
+            <id>github-carvetrace-protocol</id>
+            <url>https://maven.pkg.github.com/aryamind-tech/carvetrace-protocol</url>
             <snapshots><enabled>true</enabled></snapshots>
             <releases><enabled>true</enabled></releases>
         </repository>
         <repository>
-            <id>github-onde-sdk-java</id>
-            <url>https://maven.pkg.github.com/aryamind-tech/onde-sdk-java</url>
+            <id>github-carvetrace-sdk-java</id>
+            <url>https://maven.pkg.github.com/aryamind-tech/carvetrace-sdk-java</url>
             <snapshots><enabled>true</enabled></snapshots>
             <releases><enabled>true</enabled></releases>
         </repository>
         <repository>
-            <id>github-onde-sdk-java-pro</id>
-            <url>https://maven.pkg.github.com/aryamind-tech/onde-sdk-java-pro</url>
+            <id>github-carvetrace-sdk-java-pro</id>
+            <url>https://maven.pkg.github.com/aryamind-tech/carvetrace-sdk-java-pro</url>
             <snapshots><enabled>true</enabled></snapshots>
             <releases><enabled>true</enabled></releases>
         </repository>
     </repositories>
 
     <dependencies>
-        <!-- Onde annotations (Apache 2.0) -->
+        <!-- Carvetrace annotations (Apache 2.0) -->
         <dependency>
             <groupId>ma.aryamind.carvetrace</groupId>
             <artifactId>carvetrace-sdk-java-core</artifactId>
-            <version>${onde-sdk-core.version}</version>
+            <version>${carvetrace-sdk-core.version}</version>
         </dependency>
 
         <!-- carvetrace-verify supplies the v0.1.1 TSA RFC 3161 client + anchor service -->
@@ -105,20 +105,20 @@
             <version>0.1.0-SNAPSHOT</version>
             <exclusions>
                 <exclusion>
-                    <groupId>io.onde</groupId>
+                    <groupId>io.carvetrace</groupId>
                     <artifactId>store-server</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>
 
-        <!-- Onde proprietary runtime — supplies CarveRuntime, CarveAnnotationRegistrar -->
+        <!-- Carvetrace proprietary runtime — supplies CarveRuntime, CarveAnnotationRegistrar -->
         <dependency>
             <groupId>io.carvetrace</groupId>
             <artifactId>carvetrace-sdk-java-pro</artifactId>
-            <version>${onde.version}</version>
+            <version>${carvetrace.version}</version>
             <exclusions>
                 <!--
-                  resilience4j-core (transitive via onde-sdk-java-pro 09.07.3 forward kit)
+                  resilience4j-core (transitive via carvetrace-sdk-java-pro 09.07.3 forward kit)
                   pulls in slf4j-api 1.7.30 which conflicts with Spring Boot 3.x's expected
                   slf4j-api 2.x and breaks the @SpringBootTest-driven Logback initialisation
                   with NOPLoggerFactory cast errors. Excluding the old slf4j-api here lets
@@ -143,7 +143,7 @@
 
         <!--
           Actuator is OPTIONAL — the starter must work without it.
-          OndeMetricsActuatorEndpoint loads only when actuator types are
+          CarvetraceMetricsActuatorEndpoint loads only when actuator types are
           on the classpath (guarded by @ConditionalOnClass).
         -->
         <dependency>
@@ -191,7 +191,7 @@
 
         <!--
           Actuator-autoconfigure: needed in TEST scope only so the existing
-          OndeAutoConfigurationTest (which references EndpointAutoConfiguration
+          CarvetraceAutoConfigurationTest (which references EndpointAutoConfiguration
           and WebEndpointAutoConfiguration) compiles. The runtime starter
           guards actuator types with @ConditionalOnClass so production
           deployments without actuator on the classpath are unaffected.

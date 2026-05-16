@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  *
@@ -15,17 +15,17 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Configuration properties for the Onde Spring Boot starter (D47.4.2, prompt 09.11.0a).
+ * Configuration properties for the Carvetrace Spring Boot starter (D47.4.2, prompt 09.11.0a).
  * Bound from {@code application.yml} under prefix {@code carvetrace}:
  *
  * <pre>{@code
- * onde:
+ * carvetrace:
  *   signing:
  *     type: software
- *     key-path: /var/onde/producer-key.pem
+ *     key-path: /var/carvetrace/producer-key.pem
  *   store:
  *     mode: embedded
- *     embedded-data-dir: /var/onde/data
+ *     embedded-data-dir: /var/carvetrace/data
  *   consumer:
  *     reorder-buffer-ttl: PT5M
  *   runtime-mode: REFLECTION
@@ -82,7 +82,7 @@ public record CarveProperties(
 
     /**
      * Chain-head + checkpointer storage configuration. Either embedded RocksDB (SDK-only
-     * deployments) or an Onde Store endpoint (network mode, v0.1.1+).
+     * deployments) or an Carvetrace Store endpoint (network mode, v0.1.1+).
      */
     public record StoreProperties(String mode, String endpoint, Path embeddedDataDir) {
         public StoreProperties {
@@ -105,8 +105,8 @@ public record CarveProperties(
 
     /**
      * How the starter discovers annotated methods. {@code REFLECTION} is the default and matches
-     * the runtime-default in onde-sdk-java-pro. {@code ANNOTATION_PROCESSING} reads a
-     * compile-time-generated manifest (D47.5; ships in onde-sdk-java-pro-annotation-processor —
+     * the runtime-default in carvetrace-sdk-java-pro. {@code ANNOTATION_PROCESSING} reads a
+     * compile-time-generated manifest (D47.5; ships in carvetrace-sdk-java-pro-annotation-processor —
      * not yet on the classpath at v0.1.0).
      */
     public enum RuntimeMode {

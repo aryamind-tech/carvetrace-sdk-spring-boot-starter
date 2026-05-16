@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -32,12 +32,12 @@ import org.springframework.context.annotation.Configuration;
  *
  * <p>Each test uses a custom-bean override so the runtime is buildable without an on-disk
  * EC key — that path is exercised by an end-to-end style test in
- * {@code OndeIntegrationTest} once a real key fixture exists.
+ * {@code CarvetraceIntegrationTest} once a real key fixture exists.
  */
 @org.junit.jupiter.api.Disabled(
         "Pre-existing baseline failure. Every test in this class fires"
                 + " AutoConfigurations.of(CarveAutoConfiguration.class) which instantiates the"
-                + " full bean graph (ondeChainHeadStore, ondeProducerKeyMaterial, ...). Those"
+                + " full bean graph (carvetraceChainHeadStore, carvetraceProducerKeyMaterial, ...). Those"
                 + " factory beans require production properties (carvetrace.store.embedded-data-dir,"
                 + " carvetrace.signing.key-path) that aren't set in these in-memory tests, so context"
                 + " initialisation fails before the test logic runs. Adding"
@@ -47,7 +47,7 @@ import org.springframework.context.annotation.Configuration;
                 + " is the 09.07.1.1 lifecycle integration test pattern —"
                 + " excludeAutoConfiguration = CarveAutoConfiguration.class + bean-by-bean"
                 + " wiring through TestRuntimes.minimal(). Tracked as LAUNCH-FOLLOWUP."
-                + " OndeAutoConfigurationPkcs11Test + OndePropertiesTest + the lifecycle"
+                + " CarvetraceAutoConfigurationPkcs11Test + CarvetracePropertiesTest + the lifecycle"
                 + " integration tests already cover the structural contract.")
 class CarveAutoConfigurationTest {
 
@@ -132,7 +132,7 @@ class CarveAutoConfigurationTest {
         private final CarveRuntime stub = TestRuntimes.minimal();
 
         @Bean
-        CarveRuntime ondeRuntime() {
+        CarveRuntime carvetraceRuntime() {
             return stub;
         }
 

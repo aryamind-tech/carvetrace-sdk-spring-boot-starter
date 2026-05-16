@@ -1,7 +1,7 @@
 /*
  * Copyright (c) 2026 Aryamind SARL. All rights reserved.
  *
- * This file is part of Onde commercial software.
+ * This file is part of Carvetrace commercial software.
  * Use is governed by the proprietary license at the repository root
  * (see LICENSE.md). Commercial license terms apply.
  */
@@ -29,9 +29,9 @@ class CarvePropertiesTest {
     void kebabCaseBindingProducesExpectedRecord() {
         runner.withPropertyValues(
                         "carvetrace.signing.type=software",
-                        "carvetrace.signing.key-path=/var/onde/producer-key.pem",
+                        "carvetrace.signing.key-path=/var/carvetrace/producer-key.pem",
                         "carvetrace.store.mode=embedded",
-                        "carvetrace.store.embedded-data-dir=/var/onde/data",
+                        "carvetrace.store.embedded-data-dir=/var/carvetrace/data",
                         "carvetrace.consumer.reorder-buffer-ttl=PT5M",
                         "carvetrace.runtime-mode=REFLECTION")
                 .run(
@@ -39,10 +39,10 @@ class CarvePropertiesTest {
                             CarveProperties props = ctx.getBean(CarveProperties.class);
                             assertThat(props.signing().type()).isEqualTo("software");
                             assertThat(props.signing().keyPath())
-                                    .isEqualTo(Path.of("/var/onde/producer-key.pem"));
+                                    .isEqualTo(Path.of("/var/carvetrace/producer-key.pem"));
                             assertThat(props.store().mode()).isEqualTo("embedded");
                             assertThat(props.store().embeddedDataDir())
-                                    .isEqualTo(Path.of("/var/onde/data"));
+                                    .isEqualTo(Path.of("/var/carvetrace/data"));
                             assertThat(props.consumer().reorderBufferTtl())
                                     .isEqualTo(Duration.ofMinutes(5));
                             assertThat(props.runtimeMode())
@@ -74,8 +74,8 @@ class CarvePropertiesTest {
         runner.withPropertyValues(
                         "carvetrace.signing.type=pkcs11",
                         "carvetrace.signing.pkcs11.config-path=/usr/lib/softhsm/libsofthsm2.so",
-                        "carvetrace.signing.pkcs11.token-label=onde-test",
-                        "carvetrace.signing.pkcs11.key-alias=onde-producer-key",
+                        "carvetrace.signing.pkcs11.token-label=carvetrace-test",
+                        "carvetrace.signing.pkcs11.key-alias=carvetrace-producer-key",
                         "carvetrace.signing.pkcs11.pin-env-var=HSM_PIN")
                 .run(
                         ctx -> {
@@ -85,9 +85,9 @@ class CarvePropertiesTest {
                             assertThat(props.signing().pkcs11().configPath())
                                     .isEqualTo("/usr/lib/softhsm/libsofthsm2.so");
                             assertThat(props.signing().pkcs11().tokenLabel())
-                                    .isEqualTo("onde-test");
+                                    .isEqualTo("carvetrace-test");
                             assertThat(props.signing().pkcs11().keyAlias())
-                                    .isEqualTo("onde-producer-key");
+                                    .isEqualTo("carvetrace-producer-key");
                             assertThat(props.signing().pkcs11().pinEnvVar())
                                     .isEqualTo("HSM_PIN");
                         });
