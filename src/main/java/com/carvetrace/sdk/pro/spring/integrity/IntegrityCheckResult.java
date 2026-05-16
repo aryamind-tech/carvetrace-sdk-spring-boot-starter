@@ -17,7 +17,10 @@ public record IntegrityCheckResult(
         long firstDivergenceSeq,
         String divergenceReason,
         Duration duration,
-        Instant checkedAt) {
+        Instant checkedAt,
+        long multiPartyEventsChecked,
+        boolean multiPartyAllValid,
+        String multiPartyFailureReason) {
 
     public enum Status {
         PASS,
@@ -26,16 +29,36 @@ public record IntegrityCheckResult(
     }
 
     public static IntegrityCheckResult pass(long eventsChecked, Duration duration, Instant at) {
-        return new IntegrityCheckResult(Status.PASS, eventsChecked, -1L, null, duration, at);
+        return new IntegrityCheckResult(
+                Status.PASS, eventsChecked, -1L, null, duration, at, 0L, true, null);
     }
 
     public static IntegrityCheckResult fail(
-            long eventsChecked, long firstDivergenceSeq, String reason, Duration duration, Instant at) {
+            long eventsChecked,
+            long firstDivergenceSeq,
+            String reason,
+            Duration duration,
+            Instant at) {
         return new IntegrityCheckResult(
-                Status.FAIL, eventsChecked, firstDivergenceSeq, reason, duration, at);
+                Status.FAIL, eventsChecked, firstDivergenceSeq, reason, duration, at, 0L, true, null);
     }
 
     public static IntegrityCheckResult error(String reason, Duration duration, Instant at) {
-        return new IntegrityCheckResult(Status.ERROR, 0L, -1L, reason, duration, at);
+        return new IntegrityCheckResult(
+                Status.ERROR, 0L, -1L, reason, duration, at, 0L, true, null);
+    }
+
+    /** Re-derive the same result with multi-party stats attached. */
+    public IntegrityCheckResult withMultiParty(long checked, boolean allValid, String failureReason) {
+        return new IntegrityCheckResult(
+                allValid ? outcome : Status.FAIL,
+                eventsChecked,
+                firstDivergenceSeq,
+                divergenceReason,
+                duration,
+                checkedAt,
+                checked,
+                allValid,
+                failureReason);
     }
 }

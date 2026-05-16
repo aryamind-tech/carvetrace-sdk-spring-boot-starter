@@ -7,7 +7,9 @@ package com.carvetrace.sdk.pro.spring.integrity;
 import com.carvetrace.protocol.event.CarveEvent;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.security.PublicKey;
 import java.util.Iterator;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Logger;
 import org.springframework.beans.factory.ObjectProvider;
@@ -50,9 +52,16 @@ public class CarveIntegrityAutoConfiguration {
             @Qualifier("carveTraceChainEventsSupplier")
                     Supplier<Iterator<CarveEvent>> chainEventsSupplier,
             ObjectProvider<MeterRegistry> meterRegistry,
-            ApplicationEventPublisher publisher) {
+            ApplicationEventPublisher publisher,
+            @Qualifier("carveTraceMultiPartyKeyResolver")
+                    ObjectProvider<Function<byte[], PublicKey>> keyResolver) {
         MeterRegistry mr = meterRegistry.getIfAvailable(SimpleMeterRegistry::new);
-        return new ChainIntegrityChecker(chainEventsSupplier, mr, publisher);
+        // v0.2.6 — optional. When the application supplies a key resolver bean qualified
+        // carveTraceMultiPartyKeyResolver, the checker re-verifies multi-party signatures
+        // on the events it walks. Without the bean, multi-party verification is silently
+        // skipped (the v0.2.4 surface).
+        return new ChainIntegrityChecker(
+                chainEventsSupplier, mr, publisher, keyResolver.getIfAvailable());
     }
 
     @Bean

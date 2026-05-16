@@ -6,16 +6,20 @@ package com.carvetrace.sdk.pro.spring.integrity;
 
 import com.carvetrace.protocol.event.CarveEvent;
 import com.carvetrace.protocol.event.EventHash;
+import com.carvetrace.protocol.event.MultiPartyMode;
 import com.carvetrace.verify.chain.ChainVerificationResult;
 import com.carvetrace.verify.chain.ChainVerifier;
+import com.carvetrace.verify.chain.MultiPartySignatureVerifier;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.security.PublicKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Iterator;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -51,11 +55,16 @@ public class ChainIntegrityChecker {
     private final Supplier<Iterator<CarveEvent>> chainEventsSupplier;
     private final MeterRegistry meterRegistry;
     private final ApplicationEventPublisher eventPublisher;
+    // v0.2.6 — optional. When present, multi-party events are re-verified after the chain
+    // cascade pass. Null disables multi-party verification (the v0.2.4 surface).
+    private final Function<byte[], PublicKey> publicKeyByFingerprint;
 
     private final Counter passCounter;
     private final Counter failCounter;
     private final Counter errorCounter;
     private final Counter eventsCheckedCounter;
+    private final Counter multiPartyValidCounter;
+    private final Counter multiPartyInvalidCounter;
     private final Timer checkTimer;
     private final AtomicLong lastCheckTimestampSeconds = new AtomicLong(0);
     private final AtomicLong lastDivergenceSeq = new AtomicLong(-1);
@@ -64,9 +73,18 @@ public class ChainIntegrityChecker {
             Supplier<Iterator<CarveEvent>> chainEventsSupplier,
             MeterRegistry meterRegistry,
             ApplicationEventPublisher eventPublisher) {
+        this(chainEventsSupplier, meterRegistry, eventPublisher, null);
+    }
+
+    public ChainIntegrityChecker(
+            Supplier<Iterator<CarveEvent>> chainEventsSupplier,
+            MeterRegistry meterRegistry,
+            ApplicationEventPublisher eventPublisher,
+            Function<byte[], PublicKey> publicKeyByFingerprint) {
         this.chainEventsSupplier = chainEventsSupplier;
         this.meterRegistry = meterRegistry != null ? meterRegistry : new SimpleMeterRegistry();
         this.eventPublisher = eventPublisher;
+        this.publicKeyByFingerprint = publicKeyByFingerprint;
         this.passCounter =
                 Counter.builder("carvetrace_chain_integrity_check_total")
                         .tag("outcome", "pass")
@@ -81,6 +99,14 @@ public class ChainIntegrityChecker {
                         .register(this.meterRegistry);
         this.eventsCheckedCounter =
                 Counter.builder("carvetrace_chain_integrity_events_checked_total")
+                        .register(this.meterRegistry);
+        this.multiPartyValidCounter =
+                Counter.builder("carvetrace_chain_multiparty_check_total")
+                        .tag("outcome", "valid")
+                        .register(this.meterRegistry);
+        this.multiPartyInvalidCounter =
+                Counter.builder("carvetrace_chain_multiparty_check_total")
+                        .tag("outcome", "invalid")
                         .register(this.meterRegistry);
         this.checkTimer =
                 Timer.builder("carvetrace_chain_integrity_check_duration_seconds")
@@ -128,10 +154,20 @@ public class ChainIntegrityChecker {
             // Window the iterator to [fromSeq, toSeq).
             long max = Math.max(0L, toSeq - fromSeq);
             Iterator<CarveEvent> windowed = new BoundedIterator(it, max);
-            ChainVerificationResult vr = ChainVerifier.verify(windowed, expectedParent);
+            // v0.2.6 — capture events into a small ring so the multi-party pass can re-walk them
+            // when a key resolver is wired. Cost is bounded by the user-provided range.
+            java.util.List<CarveEvent> snapshot =
+                    publicKeyByFingerprint == null ? null : new java.util.ArrayList<>();
+            Iterator<CarveEvent> instrumented =
+                    snapshot == null ? windowed : tapping(windowed, snapshot::add);
+            ChainVerificationResult vr = ChainVerifier.verify(instrumented, expectedParent);
             Duration d = Duration.ofNanos(System.nanoTime() - start);
             if (vr instanceof ChainVerificationResult.Verified v) {
-                return recordPass(v.eventCount(), d, startedAt);
+                IntegrityCheckResult base = recordPass(v.eventCount(), d, startedAt);
+                if (snapshot != null) {
+                    return verifyMultiParty(base, snapshot, fromSeq);
+                }
+                return base;
             }
             ChainVerificationResult.Failed f = (ChainVerificationResult.Failed) vr;
             long absoluteSeq = fromSeq + f.eventIndex();
@@ -183,6 +219,55 @@ public class ChainIntegrityChecker {
         checkTimer.record(d);
         lastCheckTimestampSeconds.set(at.getEpochSecond());
         return IntegrityCheckResult.error(reason, d, at);
+    }
+
+    private static Iterator<CarveEvent> tapping(
+            Iterator<CarveEvent> delegate, java.util.function.Consumer<CarveEvent> tap) {
+        return new Iterator<>() {
+            @Override
+            public boolean hasNext() {
+                return delegate.hasNext();
+            }
+
+            @Override
+            public CarveEvent next() {
+                CarveEvent e = delegate.next();
+                tap.accept(e);
+                return e;
+            }
+        };
+    }
+
+    private IntegrityCheckResult verifyMultiParty(
+            IntegrityCheckResult base, java.util.List<CarveEvent> events, long fromSeq) {
+        long checked = 0;
+        for (int i = 0; i < events.size(); i++) {
+            CarveEvent ev = events.get(i);
+            if (ev.multiPartyMode() == MultiPartyMode.NONE) continue;
+            checked++;
+            MultiPartySignatureVerifier.MultiPartyVerificationResult r =
+                    MultiPartySignatureVerifier.verify(ev, publicKeyByFingerprint);
+            if (!r.verified()) {
+                multiPartyInvalidCounter.increment();
+                long absoluteSeq = fromSeq + i;
+                MultiPartySignatureVerifier.MultiPartyVerificationResult.Failed f =
+                        (MultiPartySignatureVerifier.MultiPartyVerificationResult.Failed) r;
+                String reason =
+                        "multi-party signature failure at seq="
+                                + absoluteSeq
+                                + " : "
+                                + f.reason();
+                LOG.severe("CHAIN MULTI-PARTY DIVERGENCE " + reason);
+                IntegrityCheckResult withMp =
+                        base.withMultiParty(checked, false, reason);
+                if (eventPublisher != null) {
+                    eventPublisher.publishEvent(new ChainIntegrityDivergenceEvent(this, withMp));
+                }
+                return withMp;
+            }
+            multiPartyValidCounter.increment();
+        }
+        return base.withMultiParty(checked, true, null);
     }
 
     private static final class BoundedIterator implements Iterator<CarveEvent> {
