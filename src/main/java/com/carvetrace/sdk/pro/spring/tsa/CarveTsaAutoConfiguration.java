@@ -92,6 +92,19 @@ public class CarveTsaAutoConfiguration {
     }
 
     /**
+     * v0.2.x — TSA health indicator exposed at /actuator/health/tsa. Conditional on Spring Boot
+     * Actuator being on the runtime classpath (the starter's existing actuator integration
+     * keeps actuator types optional).
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnClass(
+            name = "org.springframework.boot.actuate.health.HealthIndicator")
+    public TsaHealthIndicator tsaHealthIndicator(TsaAnchorScheduler scheduler) {
+        return new TsaHealthIndicator(scheduler);
+    }
+
+    /**
      * Owns the ScheduledExecutorService and bridges it to TsaAnchorService.anchor().
      *
      * <p>v0.2.9 — tracks consecutive failures and gap since last success ; on threshold cross,
@@ -116,6 +129,21 @@ public class CarveTsaAutoConfiguration {
                     new SimpleMeterRegistry(),
                     null,
                     null);
+        }
+
+        /** v0.2.x — accessor for the health indicator. */
+        public int consecutiveFailures() {
+            return consecutiveFailures.get();
+        }
+
+        /** v0.2.x — accessor for the health indicator. {@code null} if no anchor has succeeded. */
+        public Instant lastSuccessfulAnchorAt() {
+            return lastSuccessfulAnchorAt.get();
+        }
+
+        /** v0.2.x — accessor for the configured failure policy (the indicator reads thresholds). */
+        public CarveTsaProperties.FailurePolicy failurePolicy() {
+            return props.failurePolicy();
         }
 
         public TsaAnchorScheduler(
