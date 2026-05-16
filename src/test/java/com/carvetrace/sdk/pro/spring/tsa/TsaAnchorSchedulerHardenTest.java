@@ -40,7 +40,8 @@ class TsaAnchorSchedulerHardenTest {
                 Duration.ofMinutes(10),
                 null,
                 List.of(),
-                new CarveTsaProperties.FailurePolicy(maxFailures, gap, policy));
+                new CarveTsaProperties.FailurePolicy(maxFailures, gap, policy),
+                null);
     }
 
     @Test

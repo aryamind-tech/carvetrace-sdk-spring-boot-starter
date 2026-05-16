@@ -4,6 +4,9 @@
  */
 package com.carvetrace.sdk.pro.spring.tsa;
 
+import com.carvetrace.protocol.event.CarveEvent;
+import com.carvetrace.sdk.chain.ProducerContext;
+import com.carvetrace.sdk.pro.anchor.TsaAnchorChainEmitter;
 import com.carvetrace.verify.tsa.TsaAnchorService;
 import com.carvetrace.verify.tsa.TsaClient;
 import io.micrometer.core.instrument.Counter;
@@ -77,18 +80,32 @@ public class CarveTsaAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean(TsaAnchorChainEmitter.class)
+    @ConditionalOnProperty(
+            prefix = "carvetrace.tsa",
+            name = "mode",
+            havingValue = "chain")
+    public TsaAnchorChainEmitter carveTraceTsaAnchorChainEmitter(TsaClient client) {
+        return new TsaAnchorChainEmitter(client);
+    }
+
+    @Bean
     public TsaAnchorScheduler carveTraceTsaAnchorScheduler(
             TsaAnchorService service,
             CarveTsaProperties props,
             ObjectProvider<MeterRegistry> meterRegistry,
             ApplicationEventPublisher events,
-            ObjectProvider<ConfigurableApplicationContext> appContext) {
+            ObjectProvider<ConfigurableApplicationContext> appContext,
+            ObjectProvider<TsaAnchorChainEmitter> chainEmitter,
+            ObjectProvider<ProducerContext> producerContext) {
         return new TsaAnchorScheduler(
                 service,
                 props,
                 meterRegistry.getIfAvailable(SimpleMeterRegistry::new),
                 events,
-                appContext.getIfAvailable());
+                appContext.getIfAvailable(),
+                chainEmitter.getIfAvailable(),
+                producerContext.getIfAvailable());
     }
 
     /**
@@ -116,6 +133,11 @@ public class CarveTsaAutoConfiguration {
         private final CarveTsaProperties props;
         private final ApplicationEventPublisher events;
         private final ConfigurableApplicationContext appContext;
+        // v0.2.5 — when both chainEmitter AND producerContext are wired, the scheduler writes
+        // anchors as chain events instead of .tsaa files. Falls back to the legacy .tsaa path
+        // when either dep is absent.
+        private final TsaAnchorChainEmitter chainEmitter;
+        private final ProducerContext producerContext;
         private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
         private final AtomicReference<Instant> lastSuccessfulAnchorAt = new AtomicReference<>();
         private final Counter escalationConsecutiveCounter;
@@ -125,8 +147,11 @@ public class CarveTsaAutoConfiguration {
         public TsaAnchorScheduler(TsaAnchorService service, java.time.Duration interval) {
             this(
                     service,
-                    new CarveTsaProperties(true, interval, null, java.util.List.of(), null),
+                    new CarveTsaProperties(
+                            true, interval, null, java.util.List.of(), null, null),
                     new SimpleMeterRegistry(),
+                    null,
+                    null,
                     null,
                     null);
         }
@@ -152,10 +177,23 @@ public class CarveTsaAutoConfiguration {
                 MeterRegistry meterRegistry,
                 ApplicationEventPublisher events,
                 ConfigurableApplicationContext appContext) {
+            this(service, props, meterRegistry, events, appContext, null, null);
+        }
+
+        public TsaAnchorScheduler(
+                TsaAnchorService service,
+                CarveTsaProperties props,
+                MeterRegistry meterRegistry,
+                ApplicationEventPublisher events,
+                ConfigurableApplicationContext appContext,
+                TsaAnchorChainEmitter chainEmitter,
+                ProducerContext producerContext) {
             this.service = service;
             this.props = props;
             this.events = events;
             this.appContext = appContext;
+            this.chainEmitter = chainEmitter;
+            this.producerContext = producerContext;
             this.escalationConsecutiveCounter =
                     Counter.builder("carvetrace_tsa_anchor_escalation_total")
                             .tag("reason", "consecutive_failures")
@@ -201,7 +239,11 @@ public class CarveTsaAutoConfiguration {
         /** Visible for tests. */
         void tick() {
             try {
-                service.anchor();
+                if (chainEmitter != null && producerContext != null) {
+                    chainEmitter.emit(producerContext);
+                } else {
+                    service.anchor();
+                }
                 consecutiveFailures.set(0);
                 lastSuccessfulAnchorAt.set(Instant.now());
             } catch (Exception e) {

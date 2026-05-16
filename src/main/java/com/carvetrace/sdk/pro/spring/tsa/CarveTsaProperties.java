@@ -36,12 +36,31 @@ public record CarveTsaProperties(
         Duration anchorInterval,
         Path anchorsDir,
         List<ProviderProperties> providers,
-        FailurePolicy failurePolicy) {
+        FailurePolicy failurePolicy,
+        Mode mode) {
 
     public CarveTsaProperties {
         if (anchorInterval == null) anchorInterval = Duration.ofHours(1);
         if (providers == null) providers = List.of();
         if (failurePolicy == null) failurePolicy = FailurePolicy.defaults();
+        if (mode == null) mode = Mode.FILE;
+    }
+
+    /**
+     * v0.2.5 — anchor storage mode.
+     *
+     * <ul>
+     *   <li>{@code FILE} (default, backward-compat) : scheduler writes
+     *       {@code anchor-&lt;hlc&gt;.tsaa} files into {@code anchorsDir} ; v0.2.3 behaviour.
+     *   <li>{@code CHAIN} : scheduler writes an {@code ExternalTimeAnchor}-payload chain event
+     *       via {@link com.carvetrace.sdk.pro.anchor.TsaAnchorChainEmitter} so the anchor
+     *       cryptographically fixes every earlier event. Operators set {@code mode=CHAIN}
+     *       once their producer wiring supplies a {@code ProducerContext} bean.
+     * </ul>
+     */
+    public enum Mode {
+        FILE,
+        CHAIN
     }
 
     public record ProviderProperties(String name, String url) {}
