@@ -146,6 +146,32 @@ public class CarveAnchorPublisherAutoConfiguration {
                 return new SyslogAnchorPublisher(
                         t.id(), t.host(), t.port(), proto, 16, 6, hostnameField, procId);
             }
+            case S3 -> {
+                if (t.bucket() == null || t.bucket().isBlank()) {
+                    throw new IllegalArgumentException(
+                            "S3 publisher " + t.id() + " requires `bucket`");
+                }
+                software.amazon.awssdk.services.s3.S3ClientBuilder b =
+                        software.amazon.awssdk.services.s3.S3Client.builder();
+                if (t.region() != null && !t.region().isBlank()) {
+                    b.region(software.amazon.awssdk.regions.Region.of(t.region()));
+                }
+                software.amazon.awssdk.services.s3.S3Client client = b.build();
+                software.amazon.awssdk.services.s3.model.ObjectLockMode mode = null;
+                if (t.lockMode() != null
+                        && t.lockMode() != CarveAnchorPublisherProperties.S3LockMode.NONE) {
+                    mode =
+                            t.lockMode() == CarveAnchorPublisherProperties.S3LockMode.GOVERNANCE
+                                    ? software.amazon.awssdk.services.s3.model.ObjectLockMode.GOVERNANCE
+                                    : software.amazon.awssdk.services.s3.model.ObjectLockMode.COMPLIANCE;
+                }
+                java.time.Duration retention =
+                        t.retentionDays() == null
+                                ? null
+                                : java.time.Duration.ofDays(t.retentionDays());
+                return new com.carvetrace.sdk.pro.anchor.publisher.S3AnchorPublisher(
+                        t.id(), client, t.bucket(), t.prefix(), mode, retention);
+            }
             default -> throw new IllegalStateException("unhandled publisher type " + t.type());
         }
     }

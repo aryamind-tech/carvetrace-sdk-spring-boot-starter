@@ -44,13 +44,21 @@ public record CarveAnchorPublisherProperties(
     public enum Type {
         FILE,
         WEBHOOK,
-        SYSLOG
+        SYSLOG,
+        S3
     }
 
     /** v0.2.10 — syslog transport. */
     public enum SyslogProtocol {
         UDP,
         TCP
+    }
+
+    /** v0.2.11 — S3 object lock mode. NONE = no lock (dev/test only). */
+    public enum S3LockMode {
+        NONE,
+        GOVERNANCE,
+        COMPLIANCE
     }
 
     public record TargetProperties(
@@ -65,5 +73,11 @@ public record CarveAnchorPublisherProperties(
             Integer port,
             SyslogProtocol protocol,
             String hostnameField,
-            String procId) {}
+            String procId,
+            // v0.2.11 — S3 fields. Null for non-S3 types.
+            String bucket,
+            String region,
+            String prefix,
+            S3LockMode lockMode,
+            Integer retentionDays) {}
 }
