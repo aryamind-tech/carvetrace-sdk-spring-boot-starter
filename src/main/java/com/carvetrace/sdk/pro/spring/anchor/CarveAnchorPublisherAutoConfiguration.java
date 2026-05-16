@@ -19,6 +19,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -77,6 +78,18 @@ public class CarveAnchorPublisherAutoConfiguration {
                         + props.timeout());
         return new CompositeAnchorPublisher(
                 "composite", built, props.timeout(), mr);
+    }
+
+    /**
+     * v0.2.10 — REST status surface. Conditional on Spring MVC being on the classpath, mirroring
+     * the v0.2.4 chain-integrity REST controller pattern.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnClass(name = "org.springframework.web.bind.annotation.RestController")
+    public AnchorPublisherStatusController carveTraceAnchorPublisherStatusController(
+            CompositeAnchorPublisher composite) {
+        return new AnchorPublisherStatusController(composite);
     }
 
     private static AnchorPublisher instantiate(
