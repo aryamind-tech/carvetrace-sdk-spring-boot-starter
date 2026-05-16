@@ -154,16 +154,28 @@ public class ChainIntegrityChecker {
             // Window the iterator to [fromSeq, toSeq).
             long max = Math.max(0L, toSeq - fromSeq);
             Iterator<CarveEvent> windowed = new BoundedIterator(it, max);
-            // v0.2.6 — capture events into a small ring so the multi-party pass can re-walk them
-            // when a key resolver is wired. Cost is bounded by the user-provided range.
+            // v0.2.6 — capture events into a list so the multi-party pass can re-walk them
+            // when a key resolver is wired. v0.2.x deferrals : also remember the last event
+            // seen so the scheduler can persist its watermark.
             java.util.List<CarveEvent> snapshot =
                     publicKeyByFingerprint == null ? null : new java.util.ArrayList<>();
+            java.util.concurrent.atomic.AtomicReference<CarveEvent> lastEventSeen =
+                    new java.util.concurrent.atomic.AtomicReference<>();
             Iterator<CarveEvent> instrumented =
-                    snapshot == null ? windowed : tapping(windowed, snapshot::add);
+                    tapping(
+                            windowed,
+                            ev -> {
+                                lastEventSeen.set(ev);
+                                if (snapshot != null) snapshot.add(ev);
+                            });
             ChainVerificationResult vr = ChainVerifier.verify(instrumented, expectedParent);
             Duration d = Duration.ofNanos(System.nanoTime() - start);
             if (vr instanceof ChainVerificationResult.Verified v) {
                 IntegrityCheckResult base = recordPass(v.eventCount(), d, startedAt);
+                CarveEvent last = lastEventSeen.get();
+                if (last != null) {
+                    base = base.withTip(fromSeq + v.eventCount() - 1, last.hash());
+                }
                 if (snapshot != null) {
                     return verifyMultiParty(base, snapshot, fromSeq);
                 }
@@ -258,8 +270,10 @@ public class ChainIntegrityChecker {
                                 + " : "
                                 + f.reason();
                 LOG.severe("CHAIN MULTI-PARTY DIVERGENCE " + reason);
+                // Multi-party failure invalidates the tip so the scheduler will NOT persist
+                // a watermark past the divergence point.
                 IntegrityCheckResult withMp =
-                        base.withMultiParty(checked, false, reason);
+                        base.withMultiParty(checked, false, reason).withTip(-1L, null);
                 if (eventPublisher != null) {
                     eventPublisher.publishEvent(new ChainIntegrityDivergenceEvent(this, withMp));
                 }

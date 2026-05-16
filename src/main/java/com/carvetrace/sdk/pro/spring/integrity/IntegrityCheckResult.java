@@ -4,6 +4,7 @@
  */
 package com.carvetrace.sdk.pro.spring.integrity;
 
+import com.carvetrace.protocol.event.EventHash;
 import java.time.Duration;
 import java.time.Instant;
 
@@ -20,7 +21,9 @@ public record IntegrityCheckResult(
         Instant checkedAt,
         long multiPartyEventsChecked,
         boolean multiPartyAllValid,
-        String multiPartyFailureReason) {
+        String multiPartyFailureReason,
+        long tipSeq,
+        EventHash tipHash) {
 
     public enum Status {
         PASS,
@@ -30,7 +33,7 @@ public record IntegrityCheckResult(
 
     public static IntegrityCheckResult pass(long eventsChecked, Duration duration, Instant at) {
         return new IntegrityCheckResult(
-                Status.PASS, eventsChecked, -1L, null, duration, at, 0L, true, null);
+                Status.PASS, eventsChecked, -1L, null, duration, at, 0L, true, null, -1L, null);
     }
 
     public static IntegrityCheckResult fail(
@@ -40,12 +43,22 @@ public record IntegrityCheckResult(
             Duration duration,
             Instant at) {
         return new IntegrityCheckResult(
-                Status.FAIL, eventsChecked, firstDivergenceSeq, reason, duration, at, 0L, true, null);
+                Status.FAIL,
+                eventsChecked,
+                firstDivergenceSeq,
+                reason,
+                duration,
+                at,
+                0L,
+                true,
+                null,
+                -1L,
+                null);
     }
 
     public static IntegrityCheckResult error(String reason, Duration duration, Instant at) {
         return new IntegrityCheckResult(
-                Status.ERROR, 0L, -1L, reason, duration, at, 0L, true, null);
+                Status.ERROR, 0L, -1L, reason, duration, at, 0L, true, null, -1L, null);
     }
 
     /** Re-derive the same result with multi-party stats attached. */
@@ -59,6 +72,24 @@ public record IntegrityCheckResult(
                 checkedAt,
                 checked,
                 allValid,
-                failureReason);
+                failureReason,
+                tipSeq,
+                tipHash);
+    }
+
+    /** v0.2.x — re-derive the same result with tip-of-chain coordinates attached. */
+    public IntegrityCheckResult withTip(long tipSeq, EventHash tipHash) {
+        return new IntegrityCheckResult(
+                outcome,
+                eventsChecked,
+                firstDivergenceSeq,
+                divergenceReason,
+                duration,
+                checkedAt,
+                multiPartyEventsChecked,
+                multiPartyAllValid,
+                multiPartyFailureReason,
+                tipSeq,
+                tipHash);
     }
 }

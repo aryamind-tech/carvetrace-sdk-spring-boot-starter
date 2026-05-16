@@ -66,11 +66,18 @@ public class CarveIntegrityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    public IntegrityStateStore carveTraceIntegrityStateStore() {
+        return new InMemoryIntegrityStateStore();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
     @ConditionalOnBean(ChainIntegrityChecker.class)
     public ChainIntegrityScheduler carveTraceChainIntegrityScheduler(
             ChainIntegrityChecker checker,
             CarveIntegrityProperties props,
-            ConfigurableApplicationContext applicationContext) {
-        return new ChainIntegrityScheduler(checker, props, applicationContext);
+            ConfigurableApplicationContext applicationContext,
+            IntegrityStateStore stateStore) {
+        return new ChainIntegrityScheduler(checker, props, applicationContext, stateStore);
     }
 }
