@@ -128,6 +128,20 @@ public class CarveTsaAutoConfiguration {
     }
 
     /**
+     * v0.2.11 — TSA scheduler status REST endpoint. Mirrors the v0.2.10 anchor-publisher-status
+     * surface. Wired only when Spring MVC is on the classpath ; same conditional pattern as the
+     * outbox-integrity and anchor-publisher REST controllers.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @org.springframework.boot.autoconfigure.condition.ConditionalOnClass(
+            name = "org.springframework.web.bind.annotation.RestController")
+    public TsaSchedulerStatusController carveTraceTsaSchedulerStatusController(
+            TsaAnchorScheduler scheduler) {
+        return new TsaSchedulerStatusController(scheduler);
+    }
+
+    /**
      * Owns the ScheduledExecutorService and bridges it to TsaAnchorService.anchor().
      *
      * <p>v0.2.9 — tracks consecutive failures and gap since last success ; on threshold cross,
