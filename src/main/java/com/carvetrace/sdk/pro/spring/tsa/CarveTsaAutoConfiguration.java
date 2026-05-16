@@ -5,8 +5,12 @@
 package com.carvetrace.sdk.pro.spring.tsa;
 
 import com.carvetrace.protocol.event.CarveEvent;
+import com.carvetrace.protocol.lifecycle.proto.ExternalTimeAnchor;
+import com.carvetrace.protocol.lifecycle.proto.LifecycleEvent;
 import com.carvetrace.sdk.chain.ProducerContext;
 import com.carvetrace.sdk.pro.anchor.TsaAnchorChainEmitter;
+import com.carvetrace.sdk.pro.anchor.publisher.AnchorPublisher;
+import com.carvetrace.sdk.pro.anchor.publisher.AnchorRecord;
 import com.carvetrace.verify.tsa.TsaAnchorService;
 import com.carvetrace.verify.tsa.TsaClient;
 import io.micrometer.core.instrument.Counter;
@@ -97,7 +101,8 @@ public class CarveTsaAutoConfiguration {
             ApplicationEventPublisher events,
             ObjectProvider<ConfigurableApplicationContext> appContext,
             ObjectProvider<TsaAnchorChainEmitter> chainEmitter,
-            ObjectProvider<ProducerContext> producerContext) {
+            ObjectProvider<ProducerContext> producerContext,
+            ObjectProvider<AnchorPublisher> anchorPublisher) {
         return new TsaAnchorScheduler(
                 service,
                 props,
@@ -105,7 +110,8 @@ public class CarveTsaAutoConfiguration {
                 events,
                 appContext.getIfAvailable(),
                 chainEmitter.getIfAvailable(),
-                producerContext.getIfAvailable());
+                producerContext.getIfAvailable(),
+                anchorPublisher.getIfAvailable());
     }
 
     /**
@@ -138,6 +144,11 @@ public class CarveTsaAutoConfiguration {
         // when either dep is absent.
         private final TsaAnchorChainEmitter chainEmitter;
         private final ProducerContext producerContext;
+        // v0.2.7 — optional. When present, every successful chain-mode anchor write is fanned
+        // out to the configured external publishers (S3 / webhook / file / etc.). The chain is
+        // the primary truth ; the publisher is the "two-out-of-two compromise needed" defense
+        // layer for scenario 5.
+        private final AnchorPublisher anchorPublisher;
         private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
         private final AtomicReference<Instant> lastSuccessfulAnchorAt = new AtomicReference<>();
         private final Counter escalationConsecutiveCounter;
@@ -150,6 +161,7 @@ public class CarveTsaAutoConfiguration {
                     new CarveTsaProperties(
                             true, interval, null, java.util.List.of(), null, null),
                     new SimpleMeterRegistry(),
+                    null,
                     null,
                     null,
                     null,
@@ -177,7 +189,7 @@ public class CarveTsaAutoConfiguration {
                 MeterRegistry meterRegistry,
                 ApplicationEventPublisher events,
                 ConfigurableApplicationContext appContext) {
-            this(service, props, meterRegistry, events, appContext, null, null);
+            this(service, props, meterRegistry, events, appContext, null, null, null);
         }
 
         public TsaAnchorScheduler(
@@ -188,12 +200,33 @@ public class CarveTsaAutoConfiguration {
                 ConfigurableApplicationContext appContext,
                 TsaAnchorChainEmitter chainEmitter,
                 ProducerContext producerContext) {
+            this(
+                    service,
+                    props,
+                    meterRegistry,
+                    events,
+                    appContext,
+                    chainEmitter,
+                    producerContext,
+                    null);
+        }
+
+        public TsaAnchorScheduler(
+                TsaAnchorService service,
+                CarveTsaProperties props,
+                MeterRegistry meterRegistry,
+                ApplicationEventPublisher events,
+                ConfigurableApplicationContext appContext,
+                TsaAnchorChainEmitter chainEmitter,
+                ProducerContext producerContext,
+                AnchorPublisher anchorPublisher) {
             this.service = service;
             this.props = props;
             this.events = events;
             this.appContext = appContext;
             this.chainEmitter = chainEmitter;
             this.producerContext = producerContext;
+            this.anchorPublisher = anchorPublisher;
             this.escalationConsecutiveCounter =
                     Counter.builder("carvetrace_tsa_anchor_escalation_total")
                             .tag("reason", "consecutive_failures")
@@ -240,7 +273,8 @@ public class CarveTsaAutoConfiguration {
         void tick() {
             try {
                 if (chainEmitter != null && producerContext != null) {
-                    chainEmitter.emit(producerContext);
+                    CarveEvent written = chainEmitter.emit(producerContext);
+                    publishExternal(written);
                 } else {
                     service.anchor();
                 }
@@ -302,6 +336,40 @@ public class CarveTsaAutoConfiguration {
         @Override
         public void destroy() {
             if (exec != null) exec.shutdownNow();
+        }
+
+        /**
+         * v0.2.7 — fan out the just-written anchor event to the configured external publishers.
+         * Failure here NEVER aborts the chain write — the chain is already authoritative ; the
+         * external publication is the "two-out-of-two compromise needed" defense layer.
+         */
+        private void publishExternal(CarveEvent anchorEvent) {
+            if (anchorPublisher == null) return;
+            try {
+                LifecycleEvent lc = LifecycleEvent.parseFrom(anchorEvent.payload());
+                if (!lc.hasExternalTimeAnchor()) {
+                    LOG.log(
+                            Level.WARNING,
+                            "anchor event payload missing ExternalTimeAnchor — skipping publish");
+                    return;
+                }
+                ExternalTimeAnchor anchor = lc.getExternalTimeAnchor();
+                AnchorRecord record =
+                        new AnchorRecord(
+                                anchorEvent.hlc(),
+                                Instant.ofEpochMilli(anchor.getAnchoredHlc()),
+                                anchor.getAnchoredChainHash().toByteArray(),
+                                anchor.getTsaIdentity(),
+                                anchor.getRfc3161Token().toByteArray(),
+                                producerContext != null ? producerContext.producerId() : "unknown");
+                anchorPublisher.publish(record);
+            } catch (Exception e) {
+                LOG.log(
+                        Level.WARNING,
+                        "external anchor publisher failed (chain anchor is still authoritative): "
+                                + e.getMessage(),
+                        e);
+            }
         }
     }
 }

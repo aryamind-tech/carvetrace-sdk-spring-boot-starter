@@ -1,0 +1,120 @@
+/*
+ * Copyright (c) 2026 Aryamind SARL. All rights reserved.
+ * Proprietary commercial license.
+ */
+package com.carvetrace.sdk.pro.spring.anchor;
+
+import com.carvetrace.sdk.pro.anchor.publisher.AnchorPublisher;
+import com.carvetrace.sdk.pro.anchor.publisher.CompositeAnchorPublisher;
+import com.carvetrace.sdk.pro.anchor.publisher.FileAnchorPublisher;
+import com.carvetrace.sdk.pro.anchor.publisher.HttpWebhookAnchorPublisher;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.IOException;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+
+/**
+ * v0.2.7 — auto-configures the external anchor publisher fan-out. Activates only when
+ * {@code carvetrace.anchor.publisher.enabled=true} (default {@code false} — opt-in).
+ *
+ * <p>Reads the configured {@code targets[]} and instantiates the matching {@link AnchorPublisher}
+ * for each. Wires them into a single {@link CompositeAnchorPublisher} bean that the producer-side
+ * scheduler invokes after every successful anchor-in-chain write.
+ */
+@AutoConfiguration
+@EnableConfigurationProperties(CarveAnchorPublisherProperties.class)
+@ConditionalOnProperty(
+        prefix = "carvetrace.anchor.publisher",
+        name = "enabled",
+        havingValue = "true")
+public class CarveAnchorPublisherAutoConfiguration {
+
+    private static final Logger LOG =
+            Logger.getLogger(CarveAnchorPublisherAutoConfiguration.class.getName());
+
+    @Bean
+    @ConditionalOnMissingBean(CompositeAnchorPublisher.class)
+    public CompositeAnchorPublisher carveTraceAnchorPublisher(
+            CarveAnchorPublisherProperties props, ObjectProvider<MeterRegistry> meterRegistry) {
+        List<AnchorPublisher> built = new ArrayList<>();
+        for (CarveAnchorPublisherProperties.TargetProperties t : props.targets()) {
+            try {
+                built.add(instantiate(t));
+            } catch (Exception e) {
+                LOG.log(
+                        Level.SEVERE,
+                        "anchor publisher target "
+                                + t.id()
+                                + " (type "
+                                + t.type()
+                                + ") failed to instantiate : "
+                                + e.getMessage(),
+                        e);
+            }
+        }
+        MeterRegistry mr = meterRegistry.getIfAvailable(SimpleMeterRegistry::new);
+        if (built.isEmpty()) {
+            LOG.warning(
+                    "carvetrace.anchor.publisher.enabled=true but no targets instantiated."
+                            + " External anchor publishing is a no-op until at least one target"
+                            + " is configured.");
+        }
+        LOG.info(
+                "CarveAnchorPublisher registered with "
+                        + built.size()
+                        + " target(s), per-target timeout "
+                        + props.timeout());
+        return new CompositeAnchorPublisher(
+                "composite", built, props.timeout(), mr);
+    }
+
+    private static AnchorPublisher instantiate(
+            CarveAnchorPublisherProperties.TargetProperties t) throws IOException {
+        if (t.type() == null) {
+            throw new IllegalArgumentException(
+                    "carvetrace.anchor.publisher.targets[*].type must be set");
+        }
+        switch (t.type()) {
+            case FILE -> {
+                if (t.directory() == null) {
+                    throw new IllegalArgumentException(
+                            "FILE publisher " + t.id() + " requires `directory`");
+                }
+                return new FileAnchorPublisher(t.id(), t.directory());
+            }
+            case WEBHOOK -> {
+                if (t.url() == null || t.url().isBlank()) {
+                    throw new IllegalArgumentException(
+                            "WEBHOOK publisher " + t.id() + " requires `url`");
+                }
+                String secretEnv =
+                        t.hmacSecretEnv() == null || t.hmacSecretEnv().isBlank()
+                                ? "CARVETRACE_WEBHOOK_HMAC"
+                                : t.hmacSecretEnv();
+                String secret = System.getenv(secretEnv);
+                if (secret == null || secret.isBlank()) {
+                    throw new IllegalStateException(
+                            "WEBHOOK publisher "
+                                    + t.id()
+                                    + " requires env var "
+                                    + secretEnv
+                                    + " to be set ; refusing to publish unsigned bodies");
+                }
+                String producerId = t.producerIdHeader() == null ? "" : t.producerIdHeader();
+                return new HttpWebhookAnchorPublisher(
+                        t.id(), URI.create(t.url()), secret, producerId, java.time.Duration.ofSeconds(5));
+            }
+            default -> throw new IllegalStateException("unhandled publisher type " + t.type());
+        }
+    }
+}
