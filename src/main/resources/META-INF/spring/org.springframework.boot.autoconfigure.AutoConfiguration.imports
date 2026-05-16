@@ -1,4 +1,4 @@
-io.carvetrace.sdk.pro.spring.CarveAutoConfiguration
-io.carvetrace.sdk.pro.spring.CarveSessionSupport
-io.carvetrace.sdk.pro.spring.tsa.CarveTsaAutoConfiguration
-io.carvetrace.sdk.pro.spring.outbox.CarveOutboxAutoConfiguration
+com.carvetrace.sdk.pro.spring.CarveAutoConfiguration
+com.carvetrace.sdk.pro.spring.CarveSessionSupport
+com.carvetrace.sdk.pro.spring.tsa.CarveTsaAutoConfiguration
+com.carvetrace.sdk.pro.spring.outbox.CarveOutboxAutoConfiguration
