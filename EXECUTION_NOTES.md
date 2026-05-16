@@ -44,7 +44,7 @@ public CarveEvent processPayment(PaymentRequest request) { ... }
 ```
 
 The actual `@CarveProducer` annotation in
-`carvetrace-sdk-java/src/main/java/io/carvetrace/sdk/annotations/CarvetraceProducer.java`
+`carvetrace-sdk-java-core/src/main/java/io/carvetrace/sdk/annotations/CarvetraceProducer.java`
 ships with NO elements at v0.1.0 — it is a marker annotation per its
 javadoc ("Placeholder; element fields such as `log`, `delivery`, and
 `durability` will be added with the runtime that reads them"). The

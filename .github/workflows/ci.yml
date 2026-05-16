@@ -35,7 +35,7 @@ jobs:
       - name: Build & test
         env:
           GITHUB_ACTOR: ${{ github.actor }}
-          # Cross-repo dep resolution (carvetrace-protocol / carvetrace-sdk-java /
+          # Cross-repo dep resolution (carvetrace-protocol / carvetrace-sdk-java-core /
           # carvetrace-sdk-java-pro) needs org-wide read access via PAT.
           # secrets.GITHUB_TOKEN only grants own-repo access.
           GITHUB_TOKEN_READ: ${{ secrets.CARVETRACE_PACKAGES_PAT }}

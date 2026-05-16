@@ -65,7 +65,7 @@
       supplied by a `github-packages` server-id in the consuming
       developer's settings.xml or CI workflow. LAUNCH.01 Phase 2.
 
-      carvetrace-sdk-java-core ships from the carvetrace-sdk-java repo; carvetrace-sdk-java-
+      carvetrace-sdk-java-core ships from the carvetrace-sdk-java-core repo; carvetrace-sdk-java-
       pro ships from its own repo and is needed transitively for the
       starter's runtime tests.
     -->
@@ -77,8 +77,8 @@
             <releases><enabled>true</enabled></releases>
         </repository>
         <repository>
-            <id>github-carvetrace-sdk-java</id>
-            <url>https://maven.pkg.github.com/aryamind-tech/carvetrace-sdk-java</url>
+            <id>github-carvetrace-sdk-java-core</id>
+            <url>https://maven.pkg.github.com/aryamind-tech/carvetrace-sdk-java-core</url>
             <snapshots><enabled>true</enabled></snapshots>
             <releases><enabled>true</enabled></releases>
         </repository>
