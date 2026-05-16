@@ -4,12 +4,14 @@
  */
 package com.carvetrace.sdk.pro.spring.outbox.integrity;
 
+import com.carvetrace.sdk.pro.spring.outbox.OutboxRepository;
 import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigureBefore;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -80,5 +82,30 @@ public class CarveOutboxIntegrityAutoConfiguration {
 
     public static final class OutboxIntegrityDisabledMarker {
         OutboxIntegrityDisabledMarker() {}
+    }
+
+    /**
+     * v0.2.x — query service for the outbox-integrity REST surface. POJO, available even when
+     * Spring MVC is absent ; applications can consume from CLI or scheduled job paths too.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnBean(OutboxRepository.class)
+    public OutboxIntegrityQueryService carveOutboxIntegrityQueryService(OutboxRepository repo) {
+        return new OutboxIntegrityQueryService(repo);
+    }
+
+    /**
+     * v0.2.x — REST controller wiring. Conditional on Spring MVC being present (the starter
+     * declares {@code spring-web} as optional). Customers running Spring Boot Web pick up
+     * {@code GET /api/v1/outbox/integrity} automatically.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnClass(name = "org.springframework.web.bind.annotation.RestController")
+    @ConditionalOnBean(OutboxIntegrityQueryService.class)
+    public OutboxIntegrityController carveOutboxIntegrityController(
+            OutboxIntegrityQueryService service) {
+        return new OutboxIntegrityController(service);
     }
 }

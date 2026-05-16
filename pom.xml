@@ -181,6 +181,23 @@
             <optional>true</optional>
         </dependency>
 
+        <!-- v0.2.x deferrals : spring-web optional so the OutboxIntegrityController
+             compiles inside the starter. Customers running Spring MVC pick up
+             /api/v1/outbox/integrity automatically ; non-web customers do not
+             see the bean (gated by @ConditionalOnClass(RestController.class)). -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
+            <version>6.1.6</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <version>6.1.6</version>
+            <optional>true</optional>
+        </dependency>
+
         <!-- Configuration metadata generator for IDE auto-completion -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
