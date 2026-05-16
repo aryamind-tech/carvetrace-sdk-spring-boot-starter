@@ -255,6 +255,19 @@
             <version>2.2.224</version>
             <scope>test</scope>
         </dependency>
+
+        <!-- v0.2.x — Liquibase Java API for OutboxChangelogIntegrationTest only.
+             TEST SCOPE ONLY : the starter must NOT force liquibase-core on the
+             runtime classpath of consumer applications (by-design : the SDK does
+             not dictate the migration framework). Operators include the bundled
+             classpath:/db/changelog/carvetrace-outbox.xml from their own master
+             changelog. -->
+        <dependency>
+            <groupId>org.liquibase</groupId>
+            <artifactId>liquibase-core</artifactId>
+            <version>4.25.1</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
