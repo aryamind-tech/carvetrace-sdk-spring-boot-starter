@@ -11,8 +11,10 @@ import jakarta.persistence.EntityManager;
 import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -46,7 +48,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @AutoConfiguration
 @ConditionalOnClass(EntityManager.class)
 @ConditionalOnProperty(prefix = "carvetrace.outbox", name = "enabled", havingValue = "true")
-@EnableConfigurationProperties(CarveOutboxProperties.class)
+@EnableConfigurationProperties({
+    CarveOutboxProperties.class,
+    CarveOutboxSchemaPreconditionProperties.class
+})
 @EntityScan(basePackages = "com.carvetrace.sdk.pro.spring.outbox")
 @EnableJpaRepositories(basePackages = "com.carvetrace.sdk.pro.spring.outbox")
 @EnableScheduling
@@ -60,6 +65,23 @@ public class CarveOutboxAutoConfiguration {
             OutboxRepository repository,
             ObjectProvider<OutboxIntegrityCalculator> integrity) {
         return new CarveOutboxAspect(repository, integrity.getIfAvailable());
+    }
+
+    /**
+     * v0.2.x — boot-time schema verification. Fail-loud if the operator forgot to wire the
+     * {@code carvetrace-outbox.xml} changelog and the {@code integrity_mac} column is missing.
+     * Opt out with {@code carvetrace.outbox.schema-precondition.enabled=false}.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    @ConditionalOnBean(DataSource.class)
+    @ConditionalOnProperty(
+            prefix = "carvetrace.outbox.schema-precondition",
+            name = "enabled",
+            havingValue = "true",
+            matchIfMissing = true)
+    public OutboxSchemaPrecondition outboxSchemaPrecondition(DataSource dataSource) {
+        return new OutboxSchemaPrecondition(dataSource);
     }
 
     @Bean
