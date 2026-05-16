@@ -8,6 +8,7 @@ import com.carvetrace.sdk.pro.anchor.publisher.AnchorPublisher;
 import com.carvetrace.sdk.pro.anchor.publisher.CompositeAnchorPublisher;
 import com.carvetrace.sdk.pro.anchor.publisher.FileAnchorPublisher;
 import com.carvetrace.sdk.pro.anchor.publisher.HttpWebhookAnchorPublisher;
+import com.carvetrace.sdk.pro.anchor.publisher.SyslogAnchorPublisher;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -113,6 +114,24 @@ public class CarveAnchorPublisherAutoConfiguration {
                 String producerId = t.producerIdHeader() == null ? "" : t.producerIdHeader();
                 return new HttpWebhookAnchorPublisher(
                         t.id(), URI.create(t.url()), secret, producerId, java.time.Duration.ofSeconds(5));
+            }
+            case SYSLOG -> {
+                if (t.host() == null || t.host().isBlank()) {
+                    throw new IllegalArgumentException(
+                            "SYSLOG publisher " + t.id() + " requires `host`");
+                }
+                if (t.port() == null) {
+                    throw new IllegalArgumentException(
+                            "SYSLOG publisher " + t.id() + " requires `port`");
+                }
+                SyslogAnchorPublisher.Protocol proto =
+                        (t.protocol() == CarveAnchorPublisherProperties.SyslogProtocol.UDP)
+                                ? SyslogAnchorPublisher.Protocol.UDP
+                                : SyslogAnchorPublisher.Protocol.TCP;
+                String hostnameField = t.hostnameField() == null ? "-" : t.hostnameField();
+                String procId = t.procId() == null ? "-" : t.procId();
+                return new SyslogAnchorPublisher(
+                        t.id(), t.host(), t.port(), proto, 16, 6, hostnameField, procId);
             }
             default -> throw new IllegalStateException("unhandled publisher type " + t.type());
         }

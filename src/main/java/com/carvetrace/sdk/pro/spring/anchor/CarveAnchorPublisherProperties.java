@@ -43,7 +43,14 @@ public record CarveAnchorPublisherProperties(
 
     public enum Type {
         FILE,
-        WEBHOOK
+        WEBHOOK,
+        SYSLOG
+    }
+
+    /** v0.2.10 — syslog transport. */
+    public enum SyslogProtocol {
+        UDP,
+        TCP
     }
 
     public record TargetProperties(
@@ -52,5 +59,11 @@ public record CarveAnchorPublisherProperties(
             Path directory,
             String url,
             String hmacSecretEnv,
-            String producerIdHeader) {}
+            String producerIdHeader,
+            // v0.2.10 — SYSLOG fields. Null for non-SYSLOG types.
+            String host,
+            Integer port,
+            SyslogProtocol protocol,
+            String hostnameField,
+            String procId) {}
 }
