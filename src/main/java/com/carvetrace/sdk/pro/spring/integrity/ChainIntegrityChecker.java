@@ -7,6 +7,10 @@ package com.carvetrace.sdk.pro.spring.integrity;
 import com.carvetrace.protocol.event.CarveEvent;
 import com.carvetrace.protocol.event.EventHash;
 import com.carvetrace.protocol.event.MultiPartyMode;
+import com.carvetrace.protocol.lifecycle.LifecycleSchemaHashes;
+import com.carvetrace.protocol.lifecycle.proto.LifecycleEvent;
+import com.carvetrace.verify.anchor.AnchorVerificationResult;
+import com.carvetrace.verify.anchor.Rfc3161AnchorVerifier;
 import com.carvetrace.verify.chain.ChainVerificationResult;
 import com.carvetrace.verify.chain.ChainVerifier;
 import com.carvetrace.verify.chain.MultiPartySignatureVerifier;
@@ -17,6 +21,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.security.PublicKey;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Iterator;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
@@ -58,6 +63,10 @@ public class ChainIntegrityChecker {
     // v0.2.6 — optional. When present, multi-party events are re-verified after the chain
     // cascade pass. Null disables multi-party verification (the v0.2.4 surface).
     private final Function<byte[], PublicKey> publicKeyByFingerprint;
+    // v0.2.5 (TSA.ANCHOR.IN.CHAIN) — optional. When present, ExternalTimeAnchor-payload events
+    // are re-verified : RFC 3161 token via the supplied verifier, anchored_chain_hash against
+    // the anchor event's parent_hash.
+    private final Rfc3161AnchorVerifier anchorVerifier;
 
     private final Counter passCounter;
     private final Counter failCounter;
@@ -65,6 +74,8 @@ public class ChainIntegrityChecker {
     private final Counter eventsCheckedCounter;
     private final Counter multiPartyValidCounter;
     private final Counter multiPartyInvalidCounter;
+    private final Counter anchorValidCounter;
+    private final Counter anchorInvalidCounter;
     private final Timer checkTimer;
     private final AtomicLong lastCheckTimestampSeconds = new AtomicLong(0);
     private final AtomicLong lastDivergenceSeq = new AtomicLong(-1);
@@ -73,7 +84,7 @@ public class ChainIntegrityChecker {
             Supplier<Iterator<CarveEvent>> chainEventsSupplier,
             MeterRegistry meterRegistry,
             ApplicationEventPublisher eventPublisher) {
-        this(chainEventsSupplier, meterRegistry, eventPublisher, null);
+        this(chainEventsSupplier, meterRegistry, eventPublisher, null, null);
     }
 
     public ChainIntegrityChecker(
@@ -81,10 +92,20 @@ public class ChainIntegrityChecker {
             MeterRegistry meterRegistry,
             ApplicationEventPublisher eventPublisher,
             Function<byte[], PublicKey> publicKeyByFingerprint) {
+        this(chainEventsSupplier, meterRegistry, eventPublisher, publicKeyByFingerprint, null);
+    }
+
+    public ChainIntegrityChecker(
+            Supplier<Iterator<CarveEvent>> chainEventsSupplier,
+            MeterRegistry meterRegistry,
+            ApplicationEventPublisher eventPublisher,
+            Function<byte[], PublicKey> publicKeyByFingerprint,
+            Rfc3161AnchorVerifier anchorVerifier) {
         this.chainEventsSupplier = chainEventsSupplier;
         this.meterRegistry = meterRegistry != null ? meterRegistry : new SimpleMeterRegistry();
         this.eventPublisher = eventPublisher;
         this.publicKeyByFingerprint = publicKeyByFingerprint;
+        this.anchorVerifier = anchorVerifier;
         this.passCounter =
                 Counter.builder("carvetrace_chain_integrity_check_total")
                         .tag("outcome", "pass")
@@ -106,6 +127,14 @@ public class ChainIntegrityChecker {
                         .register(this.meterRegistry);
         this.multiPartyInvalidCounter =
                 Counter.builder("carvetrace_chain_multiparty_check_total")
+                        .tag("outcome", "invalid")
+                        .register(this.meterRegistry);
+        this.anchorValidCounter =
+                Counter.builder("carvetrace_chain_anchors_total")
+                        .tag("outcome", "valid")
+                        .register(this.meterRegistry);
+        this.anchorInvalidCounter =
+                Counter.builder("carvetrace_chain_anchors_total")
                         .tag("outcome", "invalid")
                         .register(this.meterRegistry);
         this.checkTimer =
@@ -155,10 +184,12 @@ public class ChainIntegrityChecker {
             long max = Math.max(0L, toSeq - fromSeq);
             Iterator<CarveEvent> windowed = new BoundedIterator(it, max);
             // v0.2.6 — capture events into a list so the multi-party pass can re-walk them
-            // when a key resolver is wired. v0.2.x deferrals : also remember the last event
-            // seen so the scheduler can persist its watermark.
+            // when a key resolver is wired. v0.2.5 — also captured when the anchor verifier is
+            // wired so anchor events can be re-validated. v0.2.x deferrals : also remember the
+            // last event seen so the scheduler can persist its watermark.
+            boolean wantSnapshot = publicKeyByFingerprint != null || anchorVerifier != null;
             java.util.List<CarveEvent> snapshot =
-                    publicKeyByFingerprint == null ? null : new java.util.ArrayList<>();
+                    wantSnapshot ? new java.util.ArrayList<>() : null;
             java.util.concurrent.atomic.AtomicReference<CarveEvent> lastEventSeen =
                     new java.util.concurrent.atomic.AtomicReference<>();
             Iterator<CarveEvent> instrumented =
@@ -177,7 +208,15 @@ public class ChainIntegrityChecker {
                     base = base.withTip(fromSeq + v.eventCount() - 1, last.hash());
                 }
                 if (snapshot != null) {
-                    return verifyMultiParty(base, snapshot, fromSeq);
+                    if (anchorVerifier != null) {
+                        base = verifyAnchors(base, snapshot, fromSeq);
+                        if (base.outcome() == IntegrityCheckResult.Status.FAIL) {
+                            return base;
+                        }
+                    }
+                    if (publicKeyByFingerprint != null) {
+                        return verifyMultiParty(base, snapshot, fromSeq);
+                    }
                 }
                 return base;
             }
@@ -248,6 +287,86 @@ public class ChainIntegrityChecker {
                 return e;
             }
         };
+    }
+
+    /**
+     * v0.2.5 — for each event whose schema_hash matches
+     * {@link LifecycleSchemaHashes#EXTERNAL_TIME_ANCHOR}, parse the payload as a
+     * {@link LifecycleEvent} carrying an {@code ExternalTimeAnchor}, validate the RFC 3161
+     * token via {@link Rfc3161AnchorVerifier}, and assert that
+     * {@code anchored_chain_hash == event.parent_hash}. Failure invalidates the whole check.
+     */
+    private IntegrityCheckResult verifyAnchors(
+            IntegrityCheckResult base, java.util.List<CarveEvent> events, long fromSeq) {
+        for (int i = 0; i < events.size(); i++) {
+            CarveEvent ev = events.get(i);
+            if (!Arrays.equals(ev.schemaHash(), LifecycleSchemaHashes.EXTERNAL_TIME_ANCHOR)) continue;
+            long absoluteSeq = fromSeq + i;
+            LifecycleEvent lc;
+            try {
+                lc = LifecycleEvent.parseFrom(ev.payload());
+            } catch (Exception parseEx) {
+                return failAnchor(
+                        base,
+                        absoluteSeq,
+                        "anchor event payload did not parse as LifecycleEvent: "
+                                + parseEx.getMessage());
+            }
+            if (!lc.hasExternalTimeAnchor()) {
+                return failAnchor(
+                        base,
+                        absoluteSeq,
+                        "schema_hash claims EXTERNAL_TIME_ANCHOR but payload carries "
+                                + (lc.getEventCase()));
+            }
+            // anchored_chain_hash MUST equal the event's parent_hash : the producer is asserting
+            // "the chain head when I requested this token was the predecessor of this event".
+            byte[] declaredAnchorHead =
+                    lc.getExternalTimeAnchor().getAnchoredChainHash().toByteArray();
+            byte[] parentHash = ev.parentHash().toByteArray();
+            if (!Arrays.equals(declaredAnchorHead, parentHash)) {
+                anchorInvalidCounter.increment();
+                return failAnchor(
+                        base,
+                        absoluteSeq,
+                        "anchored_chain_hash does not match parent_hash of the anchor event");
+            }
+            // RFC 3161 token validation. The verifier checks parseability + TSA signature against
+            // the bundled trust roots + (optionally) HLC consistency.
+            AnchorVerificationResult ar = anchorVerifier.verify(lc.getExternalTimeAnchor());
+            if (!ar.verified()) {
+                anchorInvalidCounter.increment();
+                String reason =
+                        ar instanceof AnchorVerificationResult.Failed f
+                                ? f.code() + " : " + f.reason()
+                                : "RFC 3161 verification failed";
+                return failAnchor(base, absoluteSeq, reason);
+            }
+            anchorValidCounter.increment();
+        }
+        return base;
+    }
+
+    private IntegrityCheckResult failAnchor(IntegrityCheckResult base, long seq, String reason) {
+        String wrapped = "anchor-event failure at seq=" + seq + " : " + reason;
+        LOG.severe("CHAIN ANCHOR DIVERGENCE " + wrapped);
+        IntegrityCheckResult withFail =
+                new IntegrityCheckResult(
+                                IntegrityCheckResult.Status.FAIL,
+                                base.eventsChecked(),
+                                seq,
+                                wrapped,
+                                base.duration(),
+                                base.checkedAt(),
+                                base.multiPartyEventsChecked(),
+                                base.multiPartyAllValid(),
+                                base.multiPartyFailureReason(),
+                                -1L,
+                                null);
+        if (eventPublisher != null) {
+            eventPublisher.publishEvent(new ChainIntegrityDivergenceEvent(this, withFail));
+        }
+        return withFail;
     }
 
     private IntegrityCheckResult verifyMultiParty(

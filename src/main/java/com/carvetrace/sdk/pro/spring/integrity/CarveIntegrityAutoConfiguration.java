@@ -5,6 +5,8 @@
 package com.carvetrace.sdk.pro.spring.integrity;
 
 import com.carvetrace.protocol.event.CarveEvent;
+import com.carvetrace.verify.anchor.Rfc3161AnchorVerifier;
+import com.carvetrace.verify.anchor.TsaTrustStore;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.security.PublicKey;
@@ -45,6 +47,17 @@ public class CarveIntegrityAutoConfiguration {
     private static final Logger LOG =
             Logger.getLogger(CarveIntegrityAutoConfiguration.class.getName());
 
+    /**
+     * v0.2.5 — default RFC 3161 anchor verifier seeded with the bundled TSA trust roots
+     * (DigiCert / Sectigo / GlobalSign from {@code carvetrace-verify}'s default bundle). The
+     * application supplies its own bean to pin a custom trust store.
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public Rfc3161AnchorVerifier carveTraceChainAnchorVerifier() {
+        return new Rfc3161AnchorVerifier(TsaTrustStore.defaultBundledRoots());
+    }
+
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnBean(name = "carveTraceChainEventsSupplier")
@@ -54,14 +67,22 @@ public class CarveIntegrityAutoConfiguration {
             ObjectProvider<MeterRegistry> meterRegistry,
             ApplicationEventPublisher publisher,
             @Qualifier("carveTraceMultiPartyKeyResolver")
-                    ObjectProvider<Function<byte[], PublicKey>> keyResolver) {
+                    ObjectProvider<Function<byte[], PublicKey>> keyResolver,
+            ObjectProvider<Rfc3161AnchorVerifier> anchorVerifier) {
         MeterRegistry mr = meterRegistry.getIfAvailable(SimpleMeterRegistry::new);
         // v0.2.6 — optional. When the application supplies a key resolver bean qualified
         // carveTraceMultiPartyKeyResolver, the checker re-verifies multi-party signatures
         // on the events it walks. Without the bean, multi-party verification is silently
         // skipped (the v0.2.4 surface).
+        // v0.2.5 (TSA.ANCHOR.IN.CHAIN) — optional anchor verifier. Defaults to the bundled
+        // trust roots so customers running the autoconfig pick up in-chain anchor verification
+        // automatically once anchor events appear in their chain.
         return new ChainIntegrityChecker(
-                chainEventsSupplier, mr, publisher, keyResolver.getIfAvailable());
+                chainEventsSupplier,
+                mr,
+                publisher,
+                keyResolver.getIfAvailable(),
+                anchorVerifier.getIfAvailable());
     }
 
     @Bean
