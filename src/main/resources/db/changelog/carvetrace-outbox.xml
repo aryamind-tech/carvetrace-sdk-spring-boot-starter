@@ -49,6 +49,9 @@
         <addColumn tableName="carvetrace_outbox">
             <column name="integrity_mac" type="BLOB"/>
         </addColumn>
+        <rollback>
+            <dropColumn tableName="carvetrace_outbox" columnName="integrity_mac"/>
+        </rollback>
     </changeSet>
 
 </databaseChangeLog>

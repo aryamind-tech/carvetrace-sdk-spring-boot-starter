@@ -6,7 +6,6 @@ package com.carvetrace.sdk.pro.spring.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.carvetrace.sdk.pro.spring.outbox.integrity.OutboxIntegrityCalculator;
 import java.sql.Connection;
@@ -135,14 +134,32 @@ class OutboxChangelogIntegrationTest {
     }
 
     @Test
-    void changelog_rollback_drops_integrity_mac_when_supported() throws Exception {
-        // Skipped while the changeSet has no explicit <rollback> stanza. Phase 3 of
-        // CARVETRACE.OUTBOX.MIGRATION.HARDEN adds the rollback ; this test then runs against
-        // it. Until then : Liquibase auto-generates a rollback for addColumn (drop column),
-        // but we don't want to assert on auto-generated behaviour because (a) it varies by
-        // Liquibase version, (b) it loses any defaultValue clause we may add later for the
-        // initial-fill case.
-        assumeTrue(false, "Rollback test enabled once Phase 3 adds <rollback> to changeSet 2.");
+    void changelog_rollback_drops_integrity_mac_and_leaves_v1_table_intact() throws Exception {
+        JdbcDataSource ds = h2DataSource("clog_rollback");
+
+        // Apply full changelog : table + integrity_mac column.
+        runLiquibaseUpdate(ds);
+        assertThat(columnExists(ds, "CARVETRACE_OUTBOX", "INTEGRITY_MAC")).isTrue();
+
+        // Roll back the last changeSet (integrity-mac addColumn). The explicit <rollback> in
+        // the changeSet drops the column ; other v1 columns are untouched.
+        try (Connection conn = ds.getConnection()) {
+            Database database =
+                    DatabaseFactory.getInstance()
+                            .findCorrectDatabaseImplementation(new JdbcConnection(conn));
+            try (Liquibase liquibase =
+                    new Liquibase(CHANGELOG, new ClassLoaderResourceAccessor(), database)) {
+                liquibase.rollback(1, new Contexts(), new LabelExpression());
+            }
+        }
+
+        assertThat(columnExists(ds, "CARVETRACE_OUTBOX", "INTEGRITY_MAC")).isFalse();
+        // The v1 surface survives the rollback : table + key columns still present.
+        assertThat(tableExists(ds, "CARVETRACE_OUTBOX")).isTrue();
+        assertThat(columnExists(ds, "CARVETRACE_OUTBOX", "ID")).isTrue();
+        assertThat(columnExists(ds, "CARVETRACE_OUTBOX", "PRODUCER_ID")).isTrue();
+        assertThat(columnExists(ds, "CARVETRACE_OUTBOX", "PAYLOAD")).isTrue();
+        assertThat(columnExists(ds, "CARVETRACE_OUTBOX", "STATUS")).isTrue();
     }
 
     @Test
