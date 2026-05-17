@@ -6,3 +6,4 @@ com.carvetrace.sdk.pro.spring.outbox.integrity.CarveOutboxIntegrityAutoConfigura
 com.carvetrace.sdk.pro.spring.integrity.CarveIntegrityAutoConfiguration
 com.carvetrace.sdk.pro.spring.anchor.CarveAnchorPublisherAutoConfiguration
 com.carvetrace.sdk.pro.spring.tamper.CarveTamperReportAutoConfiguration
+com.carvetrace.sdk.pro.spring.operator.CarveOperatorAutoConfiguration
