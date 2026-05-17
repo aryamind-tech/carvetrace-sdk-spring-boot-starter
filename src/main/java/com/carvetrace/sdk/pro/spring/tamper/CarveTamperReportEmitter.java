@@ -26,10 +26,10 @@ import java.security.cert.X509Certificate;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Random;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -52,6 +52,10 @@ public final class CarveTamperReportEmitter {
 
     private static final Logger LOG = Logger.getLogger(CarveTamperReportEmitter.class.getName());
     private static final AtomicLong SEQ = new AtomicLong(0);
+    // CARVETRACE.SECURITY.AUDIT SEC-001 : use SecureRandom rather than java.util.Random for
+    // filename uniqueness suffix. Low-severity finding (no cryptographic role) but eliminates
+    // a code-review red flag in the audit pass.
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final CarveTamperReportProperties props;
     private final PrivateKey signingKey;
@@ -94,7 +98,7 @@ public final class CarveTamperReportEmitter {
                                     + "-"
                                     + SEQ.incrementAndGet()
                                     + "-"
-                                    + Math.abs(new Random().nextInt())
+                                    + Math.abs(SECURE_RANDOM.nextInt())
                                     + ".tamp");
             Files.write(target, signed.toByteArray());
             LOG.info(
