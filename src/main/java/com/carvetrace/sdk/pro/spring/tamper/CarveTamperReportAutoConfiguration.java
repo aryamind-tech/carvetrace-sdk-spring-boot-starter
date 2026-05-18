@@ -27,7 +27,7 @@ import org.springframework.context.annotation.Bean;
  * </ul>
  *
  * <p>Without the key path, the bean logs an INFO line and registers nothing — the same graceful
- * pattern as {@code CarveTsaAutoConfiguration}.
+ * pattern as the OTS upgrade autoconfig.
  */
 @AutoConfiguration
 @EnableConfigurationProperties(CarveTamperReportProperties.class)

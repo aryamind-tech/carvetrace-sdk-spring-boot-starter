@@ -37,8 +37,8 @@ import org.springframework.context.ApplicationEventPublisher;
  * <p>Architectural note (CARVETRACE.SELFVERIFY.WIRE) : the original work order specified injection
  * of a {@code ProducerContext} bean, but the starter does not auto-wire {@code ProducerContext}
  * (only {@code CarveRuntime} is built, and it does not expose an events iterator). To stay consistent
- * with the established pattern at
- * {@code com.carvetrace.sdk.pro.spring.tsa.CarveTsaAutoConfiguration}, this checker depends on an
+ * with the established lazy-supplier pattern (matched the v0.2 TSA autoconfig, now removed),
+ * this checker depends on an
  * application-supplied {@code Supplier<Iterator<CarveEvent>>} bean qualified
  * {@code carveTraceChainEventsSupplier}. Applications that need self-verification provide this
  * bean ; absent the bean, the auto-configuration registers nothing.

@@ -40,7 +40,6 @@ import org.springframework.transaction.annotation.Transactional;
         properties = {
             "spring.autoconfigure.exclude="
                     + "com.carvetrace.sdk.pro.spring.CarveAutoConfiguration,"
-                    + "com.carvetrace.sdk.pro.spring.tsa.CarveTsaAutoConfiguration,"
                     + "com.carvetrace.sdk.pro.spring.integrity.CarveIntegrityAutoConfiguration"
         })
 @TestPropertySource(
