@@ -89,13 +89,16 @@ public class CarveOtsUpgradeAutoConfiguration {
             OpenTimestampsClient otsClient,
             ObjectProvider<OtsUpgradeStore> store,
             @Qualifier("carveTraceChainHeadSupplier") @Lazy
-                    ObjectProvider<Supplier<byte[]>> headSupplier) {
+                    ObjectProvider<Supplier<byte[]>> headSupplier,
+            @Qualifier("carveTraceChainSeqSupplier") @Lazy
+                    ObjectProvider<Supplier<Long>> chainSeqSupplier) {
         return new OtsUpgradeScheduler(
                 props,
                 service,
                 otsClient,
                 store.getIfAvailable(() -> OtsUpgradeStore.NO_OP),
-                headSupplier.getIfAvailable());
+                headSupplier.getIfAvailable(),
+                chainSeqSupplier.getIfAvailable());
     }
 
     /**
@@ -113,10 +116,15 @@ public class CarveOtsUpgradeAutoConfiguration {
         private final OpenTimestampsClient otsClient;
         private final OtsUpgradeStore store;
         private final Supplier<byte[]> headSupplier;
+        // CARVETRACE.V04.TSA_CADENCE_REFACTOR Phase 7 — optional chain-seq supplier so the OTS
+        // scheduler can populate covers_chain_seq_from/to on the persisted anchor (Q5 : unify
+        // the proto shape between OTS and RFC 3161 schedulers).
+        private final Supplier<Long> chainSeqSupplier;
         private final AtomicInteger upgradedThisLifecycle = new AtomicInteger(0);
         private final AtomicInteger pendingObservedLastRun = new AtomicInteger(0);
         private final AtomicInteger freshAnchorsThisLifecycle = new AtomicInteger(0);
         private final AtomicReference<byte[]> lastAnchoredHead = new AtomicReference<>();
+        private final AtomicReference<Long> lastAnchoredSeq = new AtomicReference<>(-1L);
         private ScheduledExecutorService exec;
 
         public OtsUpgradeScheduler(
@@ -130,6 +138,7 @@ public class CarveOtsUpgradeAutoConfiguration {
                             .addDefaultCalendars()
                             .build(),
                     store,
+                    null,
                     null);
         }
 
@@ -139,11 +148,23 @@ public class CarveOtsUpgradeAutoConfiguration {
                 OpenTimestampsClient otsClient,
                 OtsUpgradeStore store,
                 Supplier<byte[]> headSupplier) {
+            // Backwards-compat overload — pre-Phase-7 callers don't have a chain-seq supplier.
+            this(props, service, otsClient, store, headSupplier, null);
+        }
+
+        public OtsUpgradeScheduler(
+                CarveOtsUpgradeProperties props,
+                OtsService service,
+                OpenTimestampsClient otsClient,
+                OtsUpgradeStore store,
+                Supplier<byte[]> headSupplier,
+                Supplier<Long> chainSeqSupplier) {
             this.props = props;
             this.service = service;
             this.otsClient = otsClient;
             this.store = store;
             this.headSupplier = headSupplier;
+            this.chainSeqSupplier = chainSeqSupplier;
         }
 
         public int upgradedThisLifecycle() {
@@ -195,8 +216,23 @@ public class CarveOtsUpgradeAutoConfiguration {
                     byte[] head = headSupplier.get();
                     if (head != null && head.length == 32 && !sameAsLast(head)) {
                         OpenTimestampsClient.OtsResult res = otsClient.requestProof(head);
-                        store.persistFreshAnchor(head, res.proof(), res.calendar());
+                        // Phase 7 : populate covers_chain_seq_from/to when a seq supplier is
+                        // wired. from = previous anchor's seq + 1 (continuity convention) ;
+                        // to = current chain head's seq. Both default to -1L if the supplier
+                        // is missing, signalling "legacy semantics" to downstream readers.
+                        long currentSeq =
+                                chainSeqSupplier == null ? -1L : safeSeq(chainSeqSupplier);
+                        long fromSeq;
+                        if (currentSeq < 0L) {
+                            fromSeq = -1L;
+                        } else {
+                            long lastSeq = lastAnchoredSeq.get();
+                            fromSeq = lastSeq < 0L ? 0L : lastSeq + 1L;
+                        }
+                        store.persistFreshAnchor(
+                                head, res.proof(), res.calendar(), fromSeq, currentSeq);
                         lastAnchoredHead.set(head.clone());
+                        if (currentSeq >= 0L) lastAnchoredSeq.set(currentSeq);
                         freshAnchorsThisLifecycle.incrementAndGet();
                     }
                 } catch (Exception e) {
@@ -226,6 +262,16 @@ public class CarveOtsUpgradeAutoConfiguration {
         private boolean sameAsLast(byte[] head) {
             byte[] prev = lastAnchoredHead.get();
             return prev != null && Arrays.equals(prev, head);
+        }
+
+        /** Defensive : return -1L on any exception from the operator-supplied seq supplier. */
+        private static long safeSeq(Supplier<Long> sup) {
+            try {
+                Long v = sup.get();
+                return v == null ? -1L : v;
+            } catch (Exception e) {
+                return -1L;
+            }
         }
     }
 }

@@ -44,8 +44,37 @@ public interface OtsUpgradeStore {
      * the new anchor wherever your deployment keeps anchor records (chain event, file, S3, ...);
      * the next {@link #pending()} call must surface this anchor so the upgrade loop picks up
      * its eventual Bitcoin confirmation.
+     *
+     * @deprecated as of v0.4 ; the cadence refactor introduces
+     *     {@link #persistFreshAnchor(byte[], byte[], String, long, long)} which carries the
+     *     {@code covers_chain_seq} range (operator decision Q5 — unify the proto shape between
+     *     OTS and RFC 3161 schedulers). This 3-arg form delegates to the new 5-arg form with
+     *     {@code coversChainSeqFrom = coversChainSeqTo = -1L} (legacy convention).
      */
+    @Deprecated(since = "0.4.0")
     default void persistFreshAnchor(byte[] chainHead, byte[] otsProofBytes, String calendarUrl) {
+        persistFreshAnchor(chainHead, otsProofBytes, calendarUrl, -1L, -1L);
+    }
+
+    /**
+     * CARVETRACE.V04.TSA_CADENCE_REFACTOR Phase 7 — extended persistence with the chain_seq
+     * range the freshly-minted anchor covers. {@code coversChainSeqFrom} and
+     * {@code coversChainSeqTo} should be populated from the producer's chain head store at
+     * tick time ({@code RocksDbChainHeadStore.getHead().producerSeq()} or equivalent).
+     *
+     * <p>When the scheduler cannot resolve the chain_seq (no supplier wired), it passes
+     * {@code -1L} for both bounds and the store is expected to treat them as "unknown" — the
+     * read-side coverage utility ({@code TsaAnchorCoverage} in {@code carvetrace-verify})
+     * applies the legacy 0/0 convention for fraction computation.
+     *
+     * <p>Default no-op so existing operators are not silently changed.
+     */
+    default void persistFreshAnchor(
+            byte[] chainHead,
+            byte[] otsProofBytes,
+            String calendarUrl,
+            long coversChainSeqFrom,
+            long coversChainSeqTo) {
         // intentionally empty — opt-in
     }
 
