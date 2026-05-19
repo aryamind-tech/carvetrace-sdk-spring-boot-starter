@@ -123,6 +123,15 @@ public class CarveOtsUpgradeAutoConfiguration {
         private final AtomicInteger upgradedThisLifecycle = new AtomicInteger(0);
         private final AtomicInteger pendingObservedLastRun = new AtomicInteger(0);
         private final AtomicInteger freshAnchorsThisLifecycle = new AtomicInteger(0);
+        // Pre-commit audit P4.a / P4.b — track persist failures and uncaught Throwables
+        // separately so the OTS scheduler surfaces the same shape as the TSA scheduler.
+        // For OTS specifically, persist failures are LESS critical than for TSA — the OTS
+        // proof can be re-fetched from a public Bitcoin calendar at the next tick because
+        // calendars are free and idempotent (no paid asset lost). The scheduler-death issue
+        // (uncaught throwable suppressing scheduleAtFixedRate) is the same, however, and
+        // must be defended against.
+        private final AtomicInteger persistFailures = new AtomicInteger(0);
+        private final AtomicInteger schedulerTickUncaught = new AtomicInteger(0);
         private final AtomicReference<byte[]> lastAnchoredHead = new AtomicReference<>();
         private final AtomicReference<Long> lastAnchoredSeq = new AtomicReference<>(-1L);
         private ScheduledExecutorService exec;
@@ -179,6 +188,20 @@ public class CarveOtsUpgradeAutoConfiguration {
             return freshAnchorsThisLifecycle.get();
         }
 
+        /** Pre-commit audit P4.b — read-side accessor for the persist-failure counter. */
+        public int persistFailureCount() {
+            return persistFailures.get();
+        }
+
+        /**
+         * Pre-commit audit P4.c — read-side accessor for the Layer-2 uncaught counter. Tests
+         * use this to assert that the top-level Throwable wrap fired and the scheduler thread
+         * survived.
+         */
+        public int schedulerTickUncaughtCount() {
+            return schedulerTickUncaught.get();
+        }
+
         @Override
         public void afterPropertiesSet() {
             if (store == OtsUpgradeStore.NO_OP) {
@@ -208,8 +231,27 @@ public class CarveOtsUpgradeAutoConfiguration {
             if (exec != null) exec.shutdownNow();
         }
 
-        /** Visible for testing — the body of one anchor + upgrade cycle. */
+        /**
+         * Visible for testing — the body of one anchor + upgrade cycle.
+         *
+         * <p>Pre-commit audit P4.a — wraps the inner body in {@code try/catch (Throwable)}.
+         * Mirrors the {@code TsaScheduler.runOnce} Layer-2 defence : if any Throwable escapes
+         * the inner body, {@link java.util.concurrent.ScheduledExecutorService#scheduleAtFixedRate}
+         * would suppress subsequent executions and silently kill the scheduler thread.
+         */
         public void runOnce() {
+            try {
+                runOnceInner();
+            } catch (Throwable t) {
+                schedulerTickUncaught.incrementAndGet();
+                LOG.log(
+                        Level.SEVERE,
+                        "ots.scheduler_tick_uncaught — scheduler kept alive ; investigate",
+                        t);
+            }
+        }
+
+        private void runOnceInner() {
             // PHASE 1 — initial anchor over the current chain head, if wiring permits.
             if (headSupplier != null && store != OtsUpgradeStore.NO_OP) {
                 try {
@@ -229,8 +271,27 @@ public class CarveOtsUpgradeAutoConfiguration {
                             long lastSeq = lastAnchoredSeq.get();
                             fromSeq = lastSeq < 0L ? 0L : lastSeq + 1L;
                         }
-                        store.persistFreshAnchor(
-                                head, res.proof(), res.calendar(), fromSeq, currentSeq);
+                        try {
+                            store.persistFreshAnchor(
+                                    head, res.proof(), res.calendar(), fromSeq, currentSeq);
+                        } catch (RuntimeException persistFailure) {
+                            // Pre-commit audit P4.a — separate persist branch. Unlike TSA,
+                            // OTS proofs are free + idempotent : a missed persist will be
+                            // re-attempted on the next tick when the chain head moves. So
+                            // we don't need to log the proof bytes for manual recovery ;
+                            // we just count + log so the failure isn't silent.
+                            persistFailures.incrementAndGet();
+                            LOG.log(
+                                    Level.SEVERE,
+                                    "ots.initial_anchor_persist_failed"
+                                            + " calendar=" + res.calendar()
+                                            + " covers=" + fromSeq + ".." + currentSeq
+                                            + " err=" + persistFailure.getMessage(),
+                                    persistFailure);
+                            // Skip the lastAnchored* updates so the next tick re-attempts
+                            // with the same head.
+                            return;
+                        }
                         lastAnchoredHead.set(head.clone());
                         if (currentSeq >= 0L) lastAnchoredSeq.set(currentSeq);
                         freshAnchorsThisLifecycle.incrementAndGet();

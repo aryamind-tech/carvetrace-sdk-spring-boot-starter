@@ -36,24 +36,29 @@ public interface OtsUpgradeStore {
 
     /**
      * ANCHOR_SIMPLIFICATION — persist a freshly-minted OTS anchor (initial submission of a
-     * chain head to the OTS calendars). The scheduler invokes this every cycle when a chain-head
-     * supplier is wired AND the operator-supplied store overrides this default.
+     * chain head to the OTS calendars). The legacy v0.3 storage seam.
      *
      * <p>Default implementation is a no-op so existing operators who only wired the upgrade
-     * path are not silently changed. To enable hourly initial anchoring, override and persist
-     * the new anchor wherever your deployment keeps anchor records (chain event, file, S3, ...);
-     * the next {@link #pending()} call must surface this anchor so the upgrade loop picks up
-     * its eventual Bitcoin confirmation.
+     * path are not silently changed. To enable hourly initial anchoring under v0.3 semantics,
+     * override and persist the new anchor wherever your deployment keeps anchor records
+     * (chain event, file, S3, ...); the next {@link #pending()} call must surface this anchor
+     * so the upgrade loop picks up its eventual Bitcoin confirmation.
      *
-     * @deprecated as of v0.4 ; the cadence refactor introduces
+     * <p><b>v0.4 backward-compat contract</b> : the new 5-arg
+     * {@link #persistFreshAnchor(byte[], byte[], String, long, long)} delegates to THIS method
+     * by default. v0.3 SPI implementations that override only this 3-arg form CONTINUE to
+     * receive calls from the v0.4 scheduler (the range info is dropped). v0.4 implementations
+     * that want to record the range MUST override the 5-arg form directly. See
+     * {@code docs/migration-v0.3-to-v0.4.md} for the migration guide.
+     *
+     * @deprecated as of v0.4 ; prefer
      *     {@link #persistFreshAnchor(byte[], byte[], String, long, long)} which carries the
-     *     {@code covers_chain_seq} range (operator decision Q5 — unify the proto shape between
-     *     OTS and RFC 3161 schedulers). This 3-arg form delegates to the new 5-arg form with
-     *     {@code coversChainSeqFrom = coversChainSeqTo = -1L} (legacy convention).
+     *     {@code covers_chain_seq} range (operator decision Q5 — unify the proto shape
+     *     between OTS and RFC 3161 schedulers).
      */
     @Deprecated(since = "0.4.0")
     default void persistFreshAnchor(byte[] chainHead, byte[] otsProofBytes, String calendarUrl) {
-        persistFreshAnchor(chainHead, otsProofBytes, calendarUrl, -1L, -1L);
+        // Default no-op — opt-in. Legacy SPI impls override THIS method.
     }
 
     /**
@@ -67,7 +72,13 @@ public interface OtsUpgradeStore {
      * read-side coverage utility ({@code TsaAnchorCoverage} in {@code carvetrace-verify})
      * applies the legacy 0/0 convention for fraction computation.
      *
-     * <p>Default no-op so existing operators are not silently changed.
+     * <p><b>Backward compatibility (pre-commit audit P5)</b> : the default implementation
+     * delegates to the legacy 3-arg
+     * {@link #persistFreshAnchor(byte[], byte[], String)} form, dropping the range info. v0.3
+     * SPI implementations that only override the 3-arg method continue to receive calls
+     * without modification. v0.4 implementations that want to record the range MUST override
+     * this 5-arg form directly (and may choose to also override the 3-arg form, in which case
+     * the 3-arg override becomes unreachable from the v0.4 scheduler).
      */
     default void persistFreshAnchor(
             byte[] chainHead,
@@ -75,7 +86,10 @@ public interface OtsUpgradeStore {
             String calendarUrl,
             long coversChainSeqFrom,
             long coversChainSeqTo) {
-        // intentionally empty — opt-in
+        // Backward-compat delegation : legacy 3-arg form is the storage seam ; range info is
+        // intentionally dropped here. Customers wanting range persistence MUST override this
+        // 5-arg form directly.
+        persistFreshAnchor(chainHead, otsProofBytes, calendarUrl);
     }
 
     /** No-op default. */

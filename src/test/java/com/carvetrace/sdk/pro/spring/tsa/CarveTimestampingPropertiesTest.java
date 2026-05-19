@@ -211,6 +211,54 @@ class CarveTimestampingPropertiesTest {
     }
 
     @Test
+    void anchors_dir_with_scheduled_cadence_passes_validation_when_rocksdb_on_classpath() {
+        // Pre-commit audit Q1 — rule (5) positive path. With rocksdbjni on the test
+        // classpath (always true in this module), a DAILY cadence with anchors-dir set must
+        // produce ZERO rule-5 errors. The negative path (rocksdbjni absent) cannot be
+        // exercised inline because removing org.rocksdb from the test classpath would
+        // require a child ClassLoader exclusion — out of scope ; the rule-5 code path is
+        // trivially verifiable by reading the validator source.
+        java.nio.file.Path anchorsDir = java.nio.file.Path.of("/tmp/carvetrace-test-anchors");
+        CarveTimestampingProperties p =
+                new CarveTimestampingProperties(
+                        true,
+                        Cadence.DAILY,
+                        oneProvider(),
+                        Duration.ofSeconds(10),
+                        true,
+                        0.5,
+                        false,
+                        null,
+                        anchorsDir);
+        var errors = CarveTimestampingPropertiesValidator.validate(p);
+        assertThat(errors)
+                .as(
+                        "rule (5) must not flag a missing rocksdbjni when the JNI class is"
+                                + " actually on the classpath")
+                .noneMatch(s -> s.contains("org.rocksdb.RocksDB is NOT on the classpath"));
+    }
+
+    @Test
+    void on_report_only_cadence_skips_rule5_even_when_anchors_dir_set() {
+        // ON_REPORT_ONLY mode means the scheduler does not tick ; an operator can leave a
+        // stale anchors-dir set without triggering rule (5). Reproduces the "no-tick = no
+        // persistence prerequisite" carve-out.
+        java.nio.file.Path anchorsDir = java.nio.file.Path.of("/tmp/carvetrace-test-anchors");
+        CarveTimestampingProperties p =
+                new CarveTimestampingProperties(
+                        true,
+                        Cadence.ON_REPORT_ONLY,
+                        List.of(),
+                        Duration.ofSeconds(10),
+                        true,
+                        0.5,
+                        false,
+                        null,
+                        anchorsDir);
+        assertThat(CarveTimestampingPropertiesValidator.validate(p)).isEmpty();
+    }
+
+    @Test
     void early_fail_throws_synchronously_on_validator_afterPropertiesSet() {
         var bad = buildWithTimeout(Duration.ZERO); // enabled + bad timeout
         assertThatThrownBy(

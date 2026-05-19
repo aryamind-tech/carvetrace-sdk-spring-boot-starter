@@ -93,6 +93,17 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
     private final Counter attemptsFailedPrimary;
     private final Counter attemptsFailedFallback;
     private final Counter retryEvictions;
+    // Pre-commit audit P4.b — dedicated counter for the "QTSP returned a paid token but the
+    // local persistence layer (RocksDB) refused to store it" case. Distinct from
+    // attemptsFailedPrimary because the failure mode is operationally different : QTSP
+    // failures are retryable (next tick mints a new token) ; persistence failures mean the
+    // token was PAID and is now lost unless the operator manually replays from the ERROR
+    // log line.
+    private final Counter persistFailures;
+    // Pre-commit audit P4.c — count of tick invocations that were caught by the top-level
+    // Throwable wrap in runOnce. Non-zero indicates either a bug in attemptAnchor's
+    // catch handling or an upstream JDK / library throwing an unexpected exception class.
+    private final Counter schedulerTickUncaught;
 
     private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
     private final AtomicInteger anchorsThisLifecycle = new AtomicInteger(0);
@@ -140,6 +151,10 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
                         .register(mr);
         this.retryEvictions =
                 Counter.builder("carvetrace_tsa_retry_queue_evictions_total").register(mr);
+        this.persistFailures =
+                Counter.builder("carvetrace_tsa_anchor_persist_failures_total").register(mr);
+        this.schedulerTickUncaught =
+                Counter.builder("carvetrace_tsa_scheduler_tick_uncaught_total").register(mr);
     }
 
     // ---- Lifecycle ----
@@ -158,6 +173,14 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
             return;
         }
         if (store == TsaAnchorStore.NO_OP) {
+            // Pre-commit audit P4.d (self-audit #2) : once
+            // CarveTimestampingPropertiesValidator's rule (5) lands, missing rocksdbjni is
+            // refused at startup, so the "missing-jar → NO_OP fallback" production path is
+            // unreachable. The WARN remains because unit tests still inject NO_OP
+            // deliberately to exercise the scheduler without persistence. v0.4.1 cleanup
+            // candidate : gate this on a test-only flag, or remove if NO_OP injection in
+            // tests can be eliminated. Not formally tracked in TECHNICAL_DEBT.md ; will
+            // surface during v0.4.1 review.
             LOG.warning(
                     "TSA scheduler enabled but no TsaAnchorStore bean wired — using NO_OP."
                             + " Paid TSA tokens will be DISCARDED. Configure a real store"
@@ -196,8 +219,30 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
 
     // ---- Public hooks ----
 
-    /** Visible for tests — single tick of the scheduler. */
+    /**
+     * Visible for tests — single tick of the scheduler.
+     *
+     * <p>Pre-commit audit P4 Layer-2 : wrap the inner body in {@code try/catch (Throwable)}.
+     * {@link java.util.concurrent.ScheduledExecutorService#scheduleAtFixedRate} documents
+     * that any uncaught exception <b>suppresses subsequent executions</b> of the task.
+     * Without this wrap, a single persistence failure or unexpected runtime exception would
+     * silently kill the scheduler thread — the metric counters would freeze at their last
+     * value while paid tokens accumulated unanchored. The Throwable wrap keeps the executor
+     * alive at all costs, logs the failure, and lets the next tick try again.
+     */
     public void runOnce() {
+        try {
+            runOnceInner();
+        } catch (Throwable t) {
+            schedulerTickUncaught.increment();
+            LOG.log(
+                    Level.SEVERE,
+                    "tsa.scheduler_tick_uncaught — scheduler kept alive ; investigate",
+                    t);
+        }
+    }
+
+    private void runOnceInner() {
         // Drain at most one retry first ; rest queue waits for next tick (avoid stampede).
         RetryEntry retry;
         synchronized (retryQueue) {
@@ -270,6 +315,12 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
 
     // ---- Internals ----
 
+    /**
+     * Pre-commit audit P4 : split into two failure branches — QTSP failure (retryable, no
+     * paid asset lost) and persist failure (CRITICAL, paid token cannot be re-fetched).
+     * The persist branch logs the token DER bytes as hex so an operator can replay the
+     * anchor manually once the underlying store issue is resolved.
+     */
     private TsaAnchor attemptAnchor(byte[] head, long fromSeq, long toSeq, boolean isRetry) {
         if (tokenSource == null || props.providers().isEmpty()) {
             LOG.warning(
@@ -279,85 +330,132 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
             return null;
         }
         long start = System.nanoTime();
+        TsaResult result;
         try {
-            TsaResult result = tokenSource.requestToken(head);
-            TsaAnchor anchor =
-                    TsaAnchor.newBuilder()
-                            .setAnchorTimeHlc(clock.millis())
-                            .setChainHeadAtAnchor(ByteString.copyFrom(head))
-                            .setTsaTokenDer(ByteString.copyFrom(result.tokenDer()))
-                            .setTsaProvider(result.provider())
-                            .setCoversChainSeqFrom(fromSeq)
-                            .setCoversChainSeqTo(toSeq)
-                            .build();
+            result = tokenSource.requestToken(head);
+        } catch (TsaException e) {
+            // QTSP failure — token NOT paid, safe to retry on the next tick.
+            recordQtspFailure(head, fromSeq, toSeq, e);
+            return null;
+        }
+        // From this line on, the token is PAID and held in `result`. Any failure must be loud
+        // and the token bytes must be surfaced so an operator can attempt manual recovery.
+        TsaAnchor anchor =
+                TsaAnchor.newBuilder()
+                        .setAnchorTimeHlc(clock.millis())
+                        .setChainHeadAtAnchor(ByteString.copyFrom(head))
+                        .setTsaTokenDer(ByteString.copyFrom(result.tokenDer()))
+                        .setTsaProvider(result.provider())
+                        .setCoversChainSeqFrom(fromSeq)
+                        .setCoversChainSeqTo(toSeq)
+                        .build();
+        try {
             store.persistFreshAnchor(anchor);
-            attemptsSuccess.increment();
-            consecutiveFailures.set(0);
-            lastSuccessAt.set(clock.instant());
-            lastAnchoredHead.set(head.clone());
-            anchorsThisLifecycle.incrementAndGet();
-            long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
-            LOG.fine(
-                    "TSA anchor minted via "
+        } catch (RuntimeException persistFailure) {
+            // CRITICAL : paid token cannot be persisted. We do NOT silently drop. Emit a
+            // structured ERROR with the full token bytes hex-encoded so the operator can
+            // replay the anchor manually (e.g. `carvetrace tsa replay-token --hex …`) once
+            // the underlying persistence issue (disk full, RocksDB corruption, etc.) is
+            // resolved. Retry-enqueue would mint a NEW token on the next tick (paid again),
+            // so we intentionally do NOT re-enqueue here — the token is in the log line.
+            persistFailures.increment();
+            String tokenHex = hex(result.tokenDer());
+            LOG.log(
+                    Level.SEVERE,
+                    "tsa.paid_token_persist_failed"
+                            + " provider="
                             + result.provider()
                             + " covers="
                             + fromSeq
                             + ".."
                             + toSeq
-                            + " elapsed_ms="
-                            + elapsedMs
-                            + (isRetry ? " (retry)" : ""));
-            return anchor;
-        } catch (TsaException e) {
-            int failures = consecutiveFailures.incrementAndGet();
-            // The TsaClient is failover-aware — a TsaException here means EVERY configured
-            // provider failed. We tag the per-provider counter as "primary" or "fallback"
-            // best-effort based on how many providers exist ; tag granularity will refine in
-            // Phase 03 dashboard.
-            attemptsFailedPrimary.increment();
-            if (props.providers().size() > 1) {
-                attemptsFailedFallback.increment();
-            }
-            String primaryName =
-                    props.providers().isEmpty() ? "?" : props.providers().get(0).name();
-            String fallbackName =
-                    props.providers().size() < 2 ? "(none)" : props.providers().get(1).name();
-            String structuredMsg =
-                    "tsa.scheduled_anchor_failed"
-                            + " primary_qtsp="
-                            + primaryName
-                            + " fallback_qtsp="
-                            + fallbackName
-                            + " attempt_at="
-                            + clock.instant()
-                            + " consecutive_failures="
-                            + failures
                             + " head="
                             + shortHex(head)
-                            + " covers="
-                            + fromSeq
-                            + ".."
-                            + toSeq
+                            + " token_der_hex="
+                            + tokenHex
                             + " err="
-                            + e.getMessage();
-            if (failures >= DEGRADED_THRESHOLD) {
-                LOG.log(Level.SEVERE, structuredMsg + " status=DEGRADED");
-            } else {
-                LOG.warning(structuredMsg);
-            }
-            // Enqueue for retry next tick. Bounded LIFO with oldest evicted when full.
-            synchronized (retryQueue) {
-                if (retryQueue.size() >= RETRY_QUEUE_CAPACITY) {
-                    retryQueue.pollFirst(); // drop oldest
-                    retryEvictions.increment();
-                    LOG.warning(
-                            "tsa.retry_queue_evicted oldest_entry_dropped capacity="
-                                    + RETRY_QUEUE_CAPACITY);
-                }
-                retryQueue.addLast(new RetryEntry(head.clone(), fromSeq, toSeq));
-            }
+                            + persistFailure.getMessage()
+                            + " — token PAID but NOT persisted. Resolve the underlying store"
+                            + " failure (commonly disk full or RocksDB corruption) then"
+                            + " replay manually using the hex bytes above. Treat the token"
+                            + " bytes as a paid asset.",
+                    persistFailure);
             return null;
         }
+        attemptsSuccess.increment();
+        consecutiveFailures.set(0);
+        lastSuccessAt.set(clock.instant());
+        lastAnchoredHead.set(head.clone());
+        anchorsThisLifecycle.incrementAndGet();
+        long elapsedMs = (System.nanoTime() - start) / 1_000_000L;
+        LOG.fine(
+                "TSA anchor minted via "
+                        + result.provider()
+                        + " covers="
+                        + fromSeq
+                        + ".."
+                        + toSeq
+                        + " elapsed_ms="
+                        + elapsedMs
+                        + (isRetry ? " (retry)" : ""));
+        return anchor;
+    }
+
+    private void recordQtspFailure(byte[] head, long fromSeq, long toSeq, TsaException e) {
+        int failures = consecutiveFailures.incrementAndGet();
+        // The TsaClient is failover-aware — a TsaException here means EVERY configured
+        // provider failed. We tag the per-provider counter as "primary" or "fallback"
+        // best-effort based on how many providers exist ; tag granularity will refine in
+        // Phase 03 dashboard.
+        attemptsFailedPrimary.increment();
+        if (props.providers().size() > 1) {
+            attemptsFailedFallback.increment();
+        }
+        String primaryName = props.providers().isEmpty() ? "?" : props.providers().get(0).name();
+        String fallbackName =
+                props.providers().size() < 2 ? "(none)" : props.providers().get(1).name();
+        String structuredMsg =
+                "tsa.scheduled_anchor_failed"
+                        + " primary_qtsp="
+                        + primaryName
+                        + " fallback_qtsp="
+                        + fallbackName
+                        + " attempt_at="
+                        + clock.instant()
+                        + " consecutive_failures="
+                        + failures
+                        + " head="
+                        + shortHex(head)
+                        + " covers="
+                        + fromSeq
+                        + ".."
+                        + toSeq
+                        + " err="
+                        + e.getMessage();
+        if (failures >= DEGRADED_THRESHOLD) {
+            LOG.log(Level.SEVERE, structuredMsg + " status=DEGRADED");
+        } else {
+            LOG.warning(structuredMsg);
+        }
+        // Enqueue for retry next tick. Bounded LIFO with oldest evicted when full.
+        synchronized (retryQueue) {
+            if (retryQueue.size() >= RETRY_QUEUE_CAPACITY) {
+                retryQueue.pollFirst(); // drop oldest
+                retryEvictions.increment();
+                LOG.warning(
+                        "tsa.retry_queue_evicted oldest_entry_dropped capacity="
+                                + RETRY_QUEUE_CAPACITY);
+            }
+            retryQueue.addLast(new RetryEntry(head.clone(), fromSeq, toSeq));
+        }
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder sb = new StringBuilder(bytes.length * 2);
+        for (byte b : bytes) {
+            sb.append(String.format("%02x", b & 0xff));
+        }
+        return sb.toString();
     }
 
     private boolean sameAsLast(byte[] head) {
@@ -393,6 +491,19 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
 
     public Instant lastSuccessAt() {
         return lastSuccessAt.get();
+    }
+
+    /** Pre-commit audit P4.b — read-side accessor for the dedicated persist-failure counter. */
+    public double persistFailureCount() {
+        return persistFailures.count();
+    }
+
+    /**
+     * Pre-commit audit P4.c — read-side accessor for the Layer-2 uncaught counter. Tests
+     * use this to assert that the top-level Throwable wrap fired.
+     */
+    public double schedulerTickUncaughtCount() {
+        return schedulerTickUncaught.count();
     }
 
     /** Status enum surfaced for the Phase 03 dashboard. */

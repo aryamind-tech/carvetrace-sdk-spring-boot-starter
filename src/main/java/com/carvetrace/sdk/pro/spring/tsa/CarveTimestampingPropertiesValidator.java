@@ -29,6 +29,10 @@ import org.springframework.beans.factory.InitializingBean;
  *   <li>If {@link CarveTimestampingProperties.Cadence#ON_REPORT_ONLY} is set, {@code providers}
  *       may be empty (anchors come from the CLI flag) ; otherwise at least one provider is
  *       required
+ *   <li>If {@code anchors-dir} is set AND cadence is not {@code ON_REPORT_ONLY}, the
+ *       {@code org.rocksdb.RocksDB} class MUST be on the classpath. Otherwise the autoconfig
+ *       silently falls back to {@link TsaAnchorStore#NO_OP}, which would discard PAID RFC 3161
+ *       tokens — see pre-commit audit Q1 / TD-001 in {@code carvetrace/TECHNICAL_DEBT.md}.
  * </ol>
  */
 public class CarveTimestampingPropertiesValidator implements InitializingBean {
@@ -115,6 +119,39 @@ public class CarveTimestampingPropertiesValidator implements InitializingBean {
                     errors.add(
                             "carvetrace.timestamping.tsa.providers[" + i + "].url is blank");
                 }
+            }
+        }
+        // (5) Persistence prerequisite — pre-commit audit Q1.
+        // When the scheduler is going to tick (cadence != ON_REPORT_ONLY) AND the operator has
+        // declared an anchors-dir, the autoconfig only wires a real persistent store if
+        // org.rocksdb.RocksDB is on the classpath. Detect the missing-jar case here and
+        // fail-fast with an actionable message instead of letting Spring fall back to
+        // TsaAnchorStore.NO_OP, which silently DROPS paid RFC 3161 tokens at every tick.
+        if (props.cadence() != CarveTimestampingProperties.Cadence.ON_REPORT_ONLY
+                && props.anchorsDir() != null) {
+            try {
+                Class.forName(
+                        "org.rocksdb.RocksDB",
+                        false,
+                        CarveTimestampingPropertiesValidator.class.getClassLoader());
+            } catch (ClassNotFoundException missing) {
+                errors.add(
+                        "carvetrace.timestamping.tsa.cadence is "
+                                + props.cadence()
+                                + " AND carvetrace.timestamping.tsa.anchors-dir is set ("
+                                + props.anchorsDir()
+                                + "), but org.rocksdb.RocksDB is NOT on the classpath."
+                                + " Background ticks would silently DROP paid RFC 3161 tokens."
+                                + " Add to your pom.xml :\n"
+                                + "    <dependency>\n"
+                                + "      <groupId>org.rocksdb</groupId>\n"
+                                + "      <artifactId>rocksdbjni</artifactId>\n"
+                                + "      <version>9.7.3</version>\n"
+                                + "    </dependency>\n"
+                                + "  or set carvetrace.timestamping.tsa.cadence: on_report_only"
+                                + " if you intend to mint anchors only from the CLI without"
+                                + " persistence. See TECHNICAL_DEBT.md TD-001 in the carvetrace"
+                                + " repo for the rationale.");
             }
         }
     }

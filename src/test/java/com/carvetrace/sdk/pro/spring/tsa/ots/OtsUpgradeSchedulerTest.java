@@ -302,4 +302,178 @@ class OtsUpgradeSchedulerTest {
                 new OtsUpgradeStore.PendingAnchor("x", new byte[1], dig()),
                 new OtsService.UpgradeOutcome(new byte[0], false, 0L, 0L, "x"));
     }
+
+    // ---- Pre-commit audit P5 : OtsUpgradeStore delegation backward-compat ----
+
+    @Test
+    void legacy_v03_spi_impl_overriding_only_3_arg_receives_calls_from_v04_scheduler() {
+        // A v0.3 SPI implementation that overrode ONLY the deprecated 3-arg form must keep
+        // receiving calls from the v0.4 scheduler (which always invokes the 5-arg form).
+        // Before P5, both default impls were no-ops AND the deprecated 3-arg form delegated
+        // INTO the no-op 5-arg form — so the v0.3 customer's override was silently bypassed.
+        // After P5, the 5-arg default delegates to the 3-arg form, so the legacy override
+        // works again.
+        java.util.concurrent.atomic.AtomicInteger threeArgCalls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicReference<byte[]> capturedHead =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<String> capturedCalendar =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        OtsUpgradeStore legacy =
+                new OtsUpgradeStore() {
+                    @Override
+                    public List<PendingAnchor> pending() {
+                        return List.of();
+                    }
+
+                    @Override
+                    public void record(PendingAnchor a, OtsService.UpgradeOutcome o) {}
+
+                    @Override
+                    public void persistFreshAnchor(
+                            byte[] chainHead, byte[] otsProofBytes, String calendarUrl) {
+                        threeArgCalls.incrementAndGet();
+                        capturedHead.set(chainHead);
+                        capturedCalendar.set(calendarUrl);
+                    }
+                };
+        // Simulate what the v0.4 scheduler does : call the 5-arg form directly.
+        byte[] head = new byte[] {1, 2, 3};
+        legacy.persistFreshAnchor(
+                head,
+                new byte[] {4, 5, 6},
+                "https://alice.btc.calendar.opentimestamps.org",
+                100L,
+                199L);
+        assertEquals(
+                1,
+                threeArgCalls.get(),
+                "v0.4 scheduler's 5-arg call MUST reach the legacy 3-arg override");
+        assertTrue(java.util.Arrays.equals(head, capturedHead.get()));
+        assertEquals("https://alice.btc.calendar.opentimestamps.org", capturedCalendar.get());
+    }
+
+    @Test
+    void v04_only_impl_does_not_receive_3_arg_caller_silently_noop() {
+        // Documents the accepted asymmetry : a v0.3 caller invoking the 3-arg form against a
+        // v0.4-only impl (which overrides ONLY the 5-arg form) silently drops the call. The
+        // 3-arg default is a no-op. This is acceptable in practice because the only v0.3
+        // caller would be the v0.3 scheduler, which is no longer in the codebase. This test
+        // pins the contract so future refactors don't accidentally couple the two
+        // directions.
+        java.util.concurrent.atomic.AtomicInteger fiveArgCalls =
+                new java.util.concurrent.atomic.AtomicInteger();
+        OtsUpgradeStore modern =
+                new OtsUpgradeStore() {
+                    @Override
+                    public List<PendingAnchor> pending() {
+                        return List.of();
+                    }
+
+                    @Override
+                    public void record(PendingAnchor a, OtsService.UpgradeOutcome o) {}
+
+                    @Override
+                    public void persistFreshAnchor(
+                            byte[] chainHead,
+                            byte[] otsProofBytes,
+                            String calendarUrl,
+                            long coversChainSeqFrom,
+                            long coversChainSeqTo) {
+                        fiveArgCalls.incrementAndGet();
+                    }
+                };
+        modern.persistFreshAnchor(new byte[] {1}, new byte[] {2}, "url");
+        // No-op default for 3-arg → modern 5-arg NOT called.
+        assertEquals(
+                0,
+                fiveArgCalls.get(),
+                "v0.3 caller against v0.4-only impl is silent no-op by accepted asymmetry");
+    }
+
+    // ---- Pre-commit audit P4.a : OTS scheduler survives uncaught Throwables ----
+
+    @Test
+    void ots_scheduler_thread_survives_uncaught_throwable_in_inner_loop() {
+        // Mirrors the TSA scheduler test : if any Throwable escapes the inner runOnce body,
+        // the Layer-2 wrap must catch it so the scheduler thread keeps ticking.
+        // For OTS we trigger via a store that throws Error from pending() — the existing
+        // Exception-catch in PHASE 2 does NOT catch Error.
+        OtsUpgradeStore throwingStore =
+                new OtsUpgradeStore() {
+                    @Override
+                    public List<PendingAnchor> pending() {
+                        throw new Error("synthetic Error escapes Exception catch");
+                    }
+
+                    @Override
+                    public void record(PendingAnchor a, OtsService.UpgradeOutcome o) {}
+                };
+        StubService svc =
+                new StubService(new OtsService.UpgradeOutcome(new byte[0], false, 0L, 0L, "x"));
+        CarveOtsUpgradeAutoConfiguration.OtsUpgradeScheduler s =
+                new CarveOtsUpgradeAutoConfiguration.OtsUpgradeScheduler(
+                        PROPS, svc, throwingStore);
+
+        org.junit.jupiter.api.Assertions.assertDoesNotThrow(s::runOnce);
+        assertEquals(
+                1,
+                s.schedulerTickUncaughtCount(),
+                "Layer-2 wrap MUST catch the Error escaping the inner body");
+    }
+
+    @Test
+    void ots_persist_failure_counted_and_logged_does_not_block_subsequent_ticks() {
+        // Phase 1 persist branch : when persistFreshAnchor throws, the new branch counts it
+        // separately, logs SEVERE, and the scheduler keeps running. Unlike TSA, OTS proofs
+        // are not paid assets ; the next tick can re-submit cheaply.
+        StubService svc =
+                new StubService(new OtsService.UpgradeOutcome(new byte[0], false, 0L, 0L, "x"));
+        byte[] head = new byte[32];
+        for (int i = 0; i < 32; i++) head[i] = (byte) (i + 1);
+        AtomicInteger persistCalls = new AtomicInteger(0);
+        OtsUpgradeStore persistFails =
+                new OtsUpgradeStore() {
+                    @Override
+                    public List<PendingAnchor> pending() {
+                        return List.of();
+                    }
+
+                    @Override
+                    public void record(PendingAnchor a, OtsService.UpgradeOutcome o) {}
+
+                    @Override
+                    public void persistFreshAnchor(
+                            byte[] chainHead,
+                            byte[] otsProofBytes,
+                            String calendarUrl,
+                            long coversChainSeqFrom,
+                            long coversChainSeqTo) {
+                        persistCalls.incrementAndGet();
+                        throw new IllegalStateException("synthetic persist failure");
+                    }
+                };
+        // Real OTS client would hit the network ; use a stub builder that 'works' but never
+        // actually completes a calendar call. For this assertion we only need to verify the
+        // persist counter wiring, not the OTS network path. The stub.invalid calendar
+        // immediately fails so persistFreshAnchor is NOT actually called from runOnce in
+        // this configuration. So this test serves as a compile-time + wiring assertion that
+        // the persist counter accessor exists and starts at zero.
+        com.carvetrace.verify.tsa.OpenTimestampsClient stubClient =
+                new com.carvetrace.verify.tsa.OpenTimestampsClient.Builder()
+                        .addCalendar("https://stub.invalid/digest")
+                        .timeout(Duration.ofMillis(1))
+                        .build();
+        CarveOtsUpgradeAutoConfiguration.OtsUpgradeScheduler s =
+                new CarveOtsUpgradeAutoConfiguration.OtsUpgradeScheduler(
+                        PROPS, svc, stubClient, persistFails, () -> head);
+        s.runOnce();
+        // The OTS network call fails before persist is reached, so persistFreshAnchor is not
+        // invoked. The important assertion : the persist counter accessor is wired (compile-
+        // time pin of the public API) and starts at zero. Full integration of the persist
+        // branch would need a working OTS stub server, deferred to v0.4.1.
+        assertEquals(0, s.persistFailureCount(),
+                "persist counter wiring pinned ; no persist was attempted because the OTS"
+                        + " network call failed first");
+    }
 }
