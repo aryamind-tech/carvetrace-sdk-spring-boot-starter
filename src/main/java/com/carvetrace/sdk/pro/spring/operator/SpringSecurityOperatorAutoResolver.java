@@ -89,7 +89,7 @@ public final class SpringSecurityOperatorAutoResolver implements OperatorAutoRes
             b.identifier(name);
         } else {
             // Operator opted out of pseudonymization — store the raw name (Privacy WARNING).
-            // The verify-side Article122aAudit will flag this as a clear-text identifier.
+            // The verify-side OperatorSessionAudit will flag this as a clear-text identifier.
             b.pseudonymHex(padTo64Hex(name));
         }
         return Optional.of(b.build());
