@@ -340,6 +340,14 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
         }
         // From this line on, the token is PAID and held in `result`. Any failure must be loud
         // and the token bytes must be surfaced so an operator can attempt manual recovery.
+        //
+        // SERVICE_MODE TSA-hardening O1 — extract the qualification OID from the token's
+        // signing cert (eIDAS QTST = "0.4.0.194112.1.1", FreeTSA = empty, others = the
+        // policy OID for transparency). Best-effort metadata ; parse failure returns ""
+        // and does NOT block the anchor from landing. Stored only on the report-side
+        // TsaAnchor (NO chain-event schema_hash drift — Path A from the O1 RECON).
+        String qualificationOid =
+                TsaCertPolicyExtractor.extractQualificationOid(result.tokenDer());
         TsaAnchor anchor =
                 TsaAnchor.newBuilder()
                         .setAnchorTimeHlc(clock.millis())
@@ -348,6 +356,7 @@ public class TsaScheduler implements InitializingBean, DisposableBean {
                         .setTsaProvider(result.provider())
                         .setCoversChainSeqFrom(fromSeq)
                         .setCoversChainSeqTo(toSeq)
+                        .setQualificationOid(qualificationOid)
                         .build();
         try {
             store.persistFreshAnchor(anchor);
