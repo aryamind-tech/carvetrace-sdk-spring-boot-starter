@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /**
  * D52 / 09.16 wiring tests for the PKCS#11 branch in {@link CarveAutoConfiguration#loadKeyMaterial}.
  * Pure validation-path coverage — no SunPKCS11 provider is instantiated. End-to-end SoftHSM2
- * coverage lives in {@code carvetrace-sdk-java-core}'s gated test suite.
+ * coverage lives in {@code carvetrace-sdk-java}'s gated test suite.
  */
 class CarveAutoConfigurationPkcs11Test {
 

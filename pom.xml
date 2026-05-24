@@ -20,7 +20,7 @@
     <name>Carvetrace SDK Spring Boot Starter</name>
     <description>
         Spring Boot 3.x auto-configuration for the Carvetrace annotation
-        runtime shipped in carvetrace-sdk-java-pro. Wires CarveRuntime,
+        runtime shipped in carvetrace-sdk-java. Wires CarveRuntime,
         scans the application context for @CarveProducer / @CarveConsumer
         / @CarveAggregationProducer beans, and (when actuator is on the
         classpath) registers an /actuator/carvetrace endpoint exposing
@@ -65,9 +65,9 @@
       supplied by a `github-packages` server-id in the consuming
       developer's settings.xml or CI workflow. LAUNCH.01 Phase 2.
 
-      carvetrace-sdk-java-core ships from the carvetrace-sdk-java-core repo; carvetrace-sdk-java-
-      pro ships from its own repo and is needed transitively for the
-      starter's runtime tests.
+      Post-2026-05-24 merge: producer surface + production runtime ship
+      as a single carvetrace-sdk-java jar (formerly split into -core +
+      -pro). One repository entry suffices.
     -->
     <repositories>
         <repository>
@@ -77,48 +77,24 @@
             <releases><enabled>true</enabled></releases>
         </repository>
         <repository>
-            <id>github-carvetrace-sdk-java-core</id>
-            <url>https://maven.pkg.github.com/aryamind-tech/carvetrace-sdk-java-core</url>
-            <snapshots><enabled>true</enabled></snapshots>
-            <releases><enabled>true</enabled></releases>
-        </repository>
-        <repository>
-            <id>github-carvetrace-sdk-java-pro</id>
-            <url>https://maven.pkg.github.com/aryamind-tech/carvetrace-sdk-java-pro</url>
+            <id>github-carvetrace-sdk-java</id>
+            <url>https://maven.pkg.github.com/aryamind-tech/carvetrace-sdk-java</url>
             <snapshots><enabled>true</enabled></snapshots>
             <releases><enabled>true</enabled></releases>
         </repository>
     </repositories>
 
     <dependencies>
-        <!-- Carvetrace annotations (Apache 2.0) -->
+        <!-- Carvetrace SDK (proprietary commercial). Single jar post-2026-05-24 merge:
+             producer surface (annotations) + production runtime (CarveRuntime,
+             CarveAnnotationRegistrar, EventProducer, anchors, etc.). -->
         <dependency>
             <groupId>com.carvetrace</groupId>
-            <artifactId>carvetrace-sdk-java-core</artifactId>
+            <artifactId>carvetrace-sdk-java</artifactId>
             <version>${carvetrace-sdk-core.version}</version>
-        </dependency>
-
-        <!-- carvetrace-verify supplies the v0.1.1 TSA RFC 3161 client + anchor service -->
-        <dependency>
-            <groupId>com.carvetrace</groupId>
-            <artifactId>carvetrace-verify</artifactId>
-            <version>0.3.0-SNAPSHOT</version>
-            <exclusions>
-                <exclusion>
-                    <groupId>com.carvetrace</groupId>
-                    <artifactId>store-server</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-
-        <!-- Carvetrace proprietary runtime — supplies CarveRuntime, CarveAnnotationRegistrar -->
-        <dependency>
-            <groupId>com.carvetrace</groupId>
-            <artifactId>carvetrace-sdk-java-pro</artifactId>
-            <version>${carvetrace.version}</version>
             <exclusions>
                 <!--
-                  resilience4j-core (transitive via carvetrace-sdk-java-pro 09.07.3 forward kit)
+                  resilience4j-core (transitive via the SDK's 09.07.3 forward kit)
                   pulls in slf4j-api 1.7.30 which conflicts with Spring Boot 3.x's expected
                   slf4j-api 2.x and breaks the @SpringBootTest-driven Logback initialisation
                   with NOPLoggerFactory cast errors. Excluding the old slf4j-api here lets
@@ -130,6 +106,19 @@
                 <exclusion>
                     <groupId>org.slf4j</groupId>
                     <artifactId>slf4j-api</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- carvetrace-verify supplies the v0.1.1 TSA RFC 3161 client + anchor service -->
+        <dependency>
+            <groupId>com.carvetrace</groupId>
+            <artifactId>carvetrace-verify</artifactId>
+            <version>0.3.0-SNAPSHOT</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>com.carvetrace</groupId>
+                    <artifactId>store-server</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>

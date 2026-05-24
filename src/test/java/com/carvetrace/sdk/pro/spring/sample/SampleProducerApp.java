@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Demonstrates wiring of a {@link CarveProducer}-annotated method and an
  * {@link CarveConsumer}-annotated method through the auto-configuration. The producer
- * annotation in {@code carvetrace-sdk-java-core} is currently a marker (no {@code log}/{@code
+ * annotation in {@code carvetrace-sdk-java} is currently a marker (no {@code log}/{@code
  * delivery} elements at v0.1.0 per its javadoc); the {@code log} target the prompt template
  * sketches is implicit in the bean's role rather than annotation-supplied.
  *

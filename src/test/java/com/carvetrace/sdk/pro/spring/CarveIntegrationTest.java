@@ -25,7 +25,7 @@ import org.springframework.context.annotation.Import;
  * 7, prompt 09.11.0a).
  *
  * <p><b>Cross-path identity scope.</b> The full byte-identity proof between the annotation
- * runtime and the direct API ships in {@code carvetrace-sdk-java-pro}'s
+ * runtime and the direct API ships in {@code carvetrace-sdk-java}'s
  * {@code AnnotationVsDirectApiByteIdentityTest}. Running the same proof through the Spring
  * wiring path requires a working downstream {@code EventSink} and shared
  * {@code ChainHeadStore} between the two paths and is left as a follow-up — see

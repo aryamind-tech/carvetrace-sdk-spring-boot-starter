@@ -24,7 +24,7 @@ import java.util.Optional;
  * In-memory {@link CarveRuntime} helpers for the starter's structural tests.
  *
  * <p>The full byte-identity proof between the annotation runtime and the direct API ships in
- * {@code carvetrace-sdk-java-pro}'s {@code AnnotationVsDirectApiByteIdentityTest}; these helpers
+ * {@code carvetrace-sdk-java}'s {@code AnnotationVsDirectApiByteIdentityTest}; these helpers
  * just produce a buildable runtime so the auto-config wiring tests can exercise bean
  * conditions without touching disk or RocksDB.
  */

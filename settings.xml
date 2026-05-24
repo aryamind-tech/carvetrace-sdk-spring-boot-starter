@@ -27,12 +27,7 @@
       <password>${env.GITHUB_TOKEN_READ}</password>
     </server>
     <server>
-      <id>github-carvetrace-sdk-java-core</id>
-      <username>${env.GITHUB_ACTOR}</username>
-      <password>${env.GITHUB_TOKEN_READ}</password>
-    </server>
-    <server>
-      <id>github-carvetrace-sdk-java-pro</id>
+      <id>github-carvetrace-sdk-java</id>
       <username>${env.GITHUB_ACTOR}</username>
       <password>${env.GITHUB_TOKEN_READ}</password>
     </server>

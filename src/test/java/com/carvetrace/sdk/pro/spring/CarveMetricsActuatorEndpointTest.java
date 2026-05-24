@@ -47,7 +47,7 @@ class CarveMetricsActuatorEndpointTest {
         CarveMetricsActuatorEndpoint ep = new CarveMetricsActuatorEndpoint(rt, registrar);
 
         // Drive the metrics directly — the registrar -> dispatcher -> metrics path is
-        // exercised by carvetrace-sdk-java-pro tests; here we only assert the endpoint
+        // exercised by carvetrace-sdk-java tests; here we only assert the endpoint
         // surfaces what's already tracked.
         rt.metrics().recordConsumerInvocation("payments-consumer");
         rt.metrics().recordConsumerInvocation("payments-consumer");

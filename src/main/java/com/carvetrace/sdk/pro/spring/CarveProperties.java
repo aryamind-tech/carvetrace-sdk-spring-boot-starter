@@ -105,8 +105,8 @@ public record CarveProperties(
 
     /**
      * How the starter discovers annotated methods. {@code REFLECTION} is the default and matches
-     * the runtime-default in carvetrace-sdk-java-pro. {@code ANNOTATION_PROCESSING} reads a
-     * compile-time-generated manifest (D47.5; ships in carvetrace-sdk-java-pro-annotation-processor —
+     * the runtime-default in carvetrace-sdk-java. {@code ANNOTATION_PROCESSING} reads a
+     * compile-time-generated manifest (D47.5; ships in carvetrace-sdk-java-annotation-processor —
      * not yet on the classpath at v0.1.0).
      */
     public enum RuntimeMode {

@@ -44,14 +44,14 @@ public CarveEvent processPayment(PaymentRequest request) { ... }
 ```
 
 The actual `@CarveProducer` annotation in
-`carvetrace-sdk-java-core/src/main/java/io/carvetrace/sdk/annotations/CarvetraceProducer.java`
+`carvetrace-sdk-java/src/main/java/io/carvetrace/sdk/annotations/CarvetraceProducer.java`
 ships with NO elements at v0.1.0 — it is a marker annotation per its
 javadoc ("Placeholder; element fields such as `log`, `delivery`, and
 `durability` will be added with the runtime that reads them"). The
 sample app therefore uses `@CarveProducer` without `log=`, and the
 producer id is derived from the method name + declaring class (mirrors
 what `ReflectiveAnnotationScanner` already does in
-`carvetrace-sdk-java-pro`).
+`carvetrace-sdk-java`).
 
 `@CarveConsumer` does carry `from()` + `ordering()`, so the consumer
 sample uses `@CarveConsumer(from = "payments", ordering = Ordering.CHAIN)`
@@ -62,7 +62,7 @@ sample uses `@CarveConsumer(from = "payments", ordering = Ordering.CHAIN)`
 
 The prompt's snippet calls `runtime.metrics().producerCount()`,
 `eventsEmittedCount()`, `verificationFailureCount()`, etc. The actual
-`CarveMetrics` (in carvetrace-sdk-java-pro) does NOT expose those aggregate
+`CarveMetrics` (in carvetrace-sdk-java) does NOT expose those aggregate
 accessors — it exposes `snapshotProducer(producerId)` /
 `snapshotConsumer(consumerId)` returning per-id stat records. The
 endpoint therefore returns the snapshot maps directly, plus aggregate
@@ -87,7 +87,7 @@ Phase 7's "cross-path identity test (annotation runtime vs direct API)"
 through the Spring wiring path requires a working `EventSink` and
 shared `ChainHeadStore` between the two paths. The starter test ships
 the structural wiring (sample app boots, beans register) but the full
-byte-identity assertion lives in `carvetrace-sdk-java-pro`'s existing
+byte-identity assertion lives in `carvetrace-sdk-java`'s existing
 `AnnotationVsDirectApiByteIdentityTest` (09.11 Phase 8). Re-running it
 through the Spring path is a follow-up — calling it out explicitly
 here so the gap is visible.
@@ -125,7 +125,7 @@ Tests:
 
 SoftHSM2 is not installed in the local development environment
 where 09.16 was executed, so the SoftHSM2-gated tests in
-`carvetrace-sdk-java-core` (`Pkcs11EventSignerSoftHsmTest`),
+`carvetrace-sdk-java` (`Pkcs11EventSignerSoftHsmTest`),
 `carvetrace-witness/witness-server` (`IdentityLoaderPkcs11SoftHsmTest`),
 and `carvetrace-cli` (`KeyCommandSoftHsmTest`) were SKIPPED, not
 fabricated as PASS. Each test self-skips with a clear
